@@ -5,6 +5,7 @@ import { applyProjectChanges, cleanProjects, getProjectChanges } from "./project
 import { makePortfolioCommitFiles, validatePortfolioImage } from "./portfolio-transaction.js";
 import { createPortfolioCommit } from "./github-git.js";
 import { createOrder, listOrders, updateOrder, deleteOrder } from "./orders.js";
+import { customerRegister, customerLogin, customerSession, customerLogout, customerCookie, customerFavorites, setCustomerFavorite, customerOrders, listCustomerThreads, customerThreadMessages, createCustomerThread, sendCustomerMessage, adminSupportThreads, adminSupportMessages, adminReplySupport } from "./customers.js";
 
 const API = "https://api.github.com";
 const COOKIE = "asfiyae_admin";
@@ -468,7 +469,7 @@ function allowedOrigin(request, env) {
   return allowed.includes(origin) ? origin : "";
 }
 function corsHeaders(origin) {
-  return { "access-control-allow-origin": origin, "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS", "access-control-allow-headers": "content-type, authorization", "vary": "Origin" };
+  return { "access-control-allow-origin": origin, "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS", "access-control-allow-headers": "content-type, authorization", "access-control-allow-credentials": "true", "vary": "Origin" };
 }
 function cookie(value, maxAge) {
   return COOKIE + "=" + value + "; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=" + maxAge;
@@ -542,6 +543,60 @@ async function handle(request, env) {
   const activeBlock = await blockedState(ip, env);
   if (activeBlock) return blockedResponse(headers, activeBlock);
   if (path === "/api/health" && request.method === "GET") return json({ ok: true }, 200, headers);
+  if (path.startsWith("/api/customer/")) {
+    const readBody = async (limit = 8192) => {
+      const bounded = await boundedRequest(request, limit);
+      if (!bounded || !hasJsonContentType(bounded)) throw new Error("invalid_request");
+      return bounded.json();
+    };
+    try {
+      if (path === "/api/customer/register" && request.method === "POST") {
+        const data = await readBody();
+        const session = await customerRegister(data, env);
+        return json({ ok: true, user: session.user }, 201, { ...headers, "set-cookie": customerCookie(session.token, session.maxAge) });
+      }
+      if (path === "/api/customer/login" && request.method === "POST") {
+        const data = await readBody();
+        const session = await customerLogin(data, env);
+        return json({ ok: true, user: session.user }, 200, { ...headers, "set-cookie": customerCookie(session.token, session.maxAge) });
+      }
+      if (path === "/api/customer/logout" && request.method === "POST") {
+        await customerLogout(request, env);
+        return json({ ok: true }, 200, { ...headers, "set-cookie": customerCookie("", 0) });
+      }
+      const user = await customerSession(request, env);
+      if (!user) return json({ error: "customer_unauthorized" }, 401, headers);
+      if (path === "/api/customer/me" && request.method === "GET") return json({ user: { id: user.id, email: user.email, displayName: user.displayName, createdAt: user.createdAt } }, 200, headers);
+      if (path === "/api/customer/favorites" && request.method === "GET") return json({ favorites: await customerFavorites(env, user.id) }, 200, headers);
+      if (path === "/api/customer/favorites" && request.method === "POST") {
+        const data = await readBody(2048);
+        return json({ favorites: await setCustomerFavorite(env, user.id, data.slug, data.enabled === true) }, 200, headers);
+      }
+      if (path === "/api/customer/orders" && request.method === "GET") return json({ orders: await customerOrders(env, user.id) }, 200, headers);
+      if (path === "/api/customer/support" && request.method === "GET") return json({ threads: await listCustomerThreads(env, user.id) }, 200, headers);
+      if (path === "/api/customer/support" && request.method === "POST") {
+        const data = await readBody(8192);
+        return json({ thread: await createCustomerThread(env, user, data) }, 201, headers);
+      }
+      const threadMatch = path.match(/^\\/api\\/customer\\/support\\/([a-f0-9-]{36})(?:\\/messages)?$/i);
+      if (threadMatch && path.endsWith("/messages") && request.method === "POST") {
+        const data = await readBody(8192);
+        return json(await sendCustomerMessage(env, user, threadMatch[1], data), 200, headers);
+      }
+      if (threadMatch && !path.endsWith("/messages") && request.method === "GET") return json(await customerThreadMessages(env, user.id, threadMatch[1]), 200, headers);
+      return json({ error: "not_found" }, 404, headers);
+    } catch (error) {
+      const code = String(error?.message || "");
+      if (["invalid_email","invalid_name","weak_password","invalid_message","invalid_favorite","invalid_request"].includes(code)) return json({ error: code }, 400, headers);
+      if (code === "email_exists") return json({ error: code }, 409, headers);
+      if (code === "invalid_credentials" || code === "customer_unauthorized") return json({ error: "invalid_credentials" }, 401, headers);
+      if (code === "thread_not_found") return json({ error: code }, 404, headers);
+      if (code === "accounts_unavailable") return json({ error: code }, 503, headers);
+      console.error("ASFIYAE_CUSTOMER_REQUEST_FAILED", code || "unknown");
+      return json({ error: "customer_request_failed" }, 500, headers);
+    }
+  }
+
   if (path === "/api/orders" && request.method === "POST") {
     const bounded = await boundedRequest(request, 16 * 1024);
     if (!bounded) return json({ error: "request_too_large" }, 413, headers);
@@ -649,6 +704,24 @@ async function handle(request, env) {
     return json({ email: admin.email, primary: admin.email === primaryEmail, permissions: admin.email === primaryEmail ? ALL_PERMISSIONS : admin.permissions }, 200, headers);
   }
   try {
+
+    if (path === "/api/support/threads" && request.method === "GET") {
+      if (!permitted("orders:read")) return json({ error: "forbidden" }, 403, headers);
+      return json({ threads: await adminSupportThreads(env) }, 200, headers);
+    }
+    const supportMatch = path.match(/^\\/api\\/support\\/threads\\/([a-f0-9-]{36})(?:\\/reply)?$/i);
+    if (supportMatch && path.endsWith("/reply") && request.method === "POST") {
+      if (!permitted("orders:update")) return json({ error: "forbidden" }, 403, headers);
+      const bounded = await boundedRequest(request, 8192);
+      if (!bounded || !hasJsonContentType(bounded)) return json({ error: "invalid_request" }, 400, headers);
+      let data; try { data = await bounded.json(); } catch { return json({ error: "invalid_request" }, 400, headers); }
+      try { return json(await adminReplySupport(env, supportMatch[1], data, admin.email), 200, headers); }
+      catch (error) { return json({ error: error.message === "thread_not_found" ? "thread_not_found" : "invalid_message" }, error.message === "thread_not_found" ? 404 : 400, headers); }
+    }
+    if (supportMatch && !path.endsWith("/reply") && request.method === "GET") {
+      if (!permitted("orders:read")) return json({ error: "forbidden" }, 403, headers);
+      return json({ messages: await adminSupportMessages(env, supportMatch[1]) }, 200, headers);
+    }
     if (path === "/api/orders" && request.method === "GET") {
       if (!permitted("orders:read")) return json({ error: "forbidden" }, 403, headers);
       try { return json(await listOrders(env), 200, headers); }
