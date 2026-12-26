@@ -67,7 +67,7 @@ cards.forEach((card) => card.querySelector('.pf-fav')!.addEventListener('click',
   try { localStorage.setItem(KEY, JSON.stringify(favorites)); } catch {}
   let customerAuth: Record<string,string> = {}; try { const token = sessionStorage.getItem('asfiyae-customer-session'); if (token) customerAuth = { authorization: 'Bearer ' + token }; } catch {}
   fetch('https://asfiyae-admin-api.m14m1389kh.workers.dev/api/customer/favorites', {
-    method: 'POST', credentials: 'include', cache: 'no-store',
+    method: 'POST', credentials: 'omit', cache: 'no-store',
     headers: { 'content-type': 'application/json', ...customerAuth },
     body: JSON.stringify({ slug: id, enabled: favorites.includes(id) }),
   }).catch(() => {});
