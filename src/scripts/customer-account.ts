@@ -116,6 +116,7 @@ if (panel) {
     finally{submit.disabled=false;}
   });
   panel.querySelectorAll<HTMLButtonElement>('[data-account-view]').forEach(button=>button.addEventListener('click',()=>setView(button.dataset.accountView!)));
+  $('[data-account-bot]').addEventListener('click',()=>{panel.close();document.querySelector<HTMLButtonElement>('.as-launch')?.click();});
   $('[data-account-logout]').addEventListener('click',async()=>{try{await request('/api/customer/logout',{method:'POST'});}catch{}sessionToken='';try{sessionStorage.removeItem('asfiyae-customer-session');}catch{}user=null;setLoggedIn(false);setMode('login');});
   $('[data-new-thread]').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget as HTMLFormElement;if(!form.reportValidity())return;const data=new FormData(form);try{await request('/api/customer/support',{method:'POST',body:JSON.stringify({subject:data.get('subject'),body:data.get('body')})});form.reset();await loadOverview();}catch{showStatus(t('ارسال پیام ناموفق بود.','Could not send message.'),true);}});
   $('[data-chat-back]').addEventListener('click',()=>{$('[data-chat]').hidden=true;$('[data-threads-list]').hidden=false;$('[data-new-thread]').hidden=false;activeThread='';});
