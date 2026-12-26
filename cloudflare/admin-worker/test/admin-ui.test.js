@@ -226,3 +226,17 @@ test("the established administrator login stages remain unchanged and contain no
   const crypto = readFileSync(new URL("../src/security-crypto.js", import.meta.url), "utf8");
   assert.match(crypto, /const PASSWORD_ITERATIONS = 100000/);
 });
+
+
+test("GitHub Actions are pinned to immutable commits and malware scans block Pages deployment", () => {
+  const securityWorkflow = readFileSync(new URL("../../../.github/workflows/security.yml", import.meta.url), "utf8");
+  const pagesWorkflow = readFileSync(new URL("../../../.github/workflows/pages.yml", import.meta.url), "utf8");
+  for (const workflow of [securityWorkflow, pagesWorkflow]) {
+    const refs = [...workflow.matchAll(/^\s+uses:\s+[^@\s]+@([^\s#]+)/gm)].map(match => match[1]);
+    assert.ok(refs.length > 0);
+    assert.ok(refs.every(ref => /^[a-f0-9]{40}$/.test(ref)), "all GitHub Actions references must use full commit SHAs");
+  }
+  assert.match(pagesWorkflow, /clamscan --recursive --infected --no-summary public\/media\/portfolio/);
+  assert.match(pagesWorkflow, /sudo freshclam/);
+  assert.doesNotMatch(securityWorkflow, /continue-on-error:\s*true/);
+});
