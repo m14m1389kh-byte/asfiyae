@@ -223,5 +223,6 @@ test("the established administrator login stages remain unchanged and contain no
   assert.match(login, /data\.email/);
   assert.match(login, /data\.personalPassword/);
   assert.doesNotMatch(login, /verifyLoginMfa|data\.otp|one-time-code/);
-  assert.match(worker, /const PASSWORD_ITERATIONS = 100000/);
+  const crypto = readFileSync(new URL("../src/security-crypto.js", import.meta.url), "utf8");
+  assert.match(crypto, /const PASSWORD_ITERATIONS = 100000/);
 });
