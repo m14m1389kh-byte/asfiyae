@@ -804,8 +804,9 @@ async function handle(request, env) {
           if (error.message === "project_conflict") return json({ error: "project_conflict" }, 409, headers);
           throw error;
         }
+        const actualChanges = getProjectChanges(cleanProjects(current.projects, current.projects), projects);
         if ((changes.added.length && !permitted("content:create")) || (changes.removed.length && !permitted("content:delete")) || (changes.changed.length && !permitted("content:update"))) return json({ error: "forbidden" }, 403, headers);
-        if (!changes.added.length && !changes.removed.length && !changes.changed.length) return json({ ok: true, count: projects.length }, 200, headers);
+        if (!actualChanges.added.length && !actualChanges.removed.length && !actualChanges.changed.length) return json({ ok: true, count: projects.length }, 200, headers);
         try {
           await writeFile(env, "data/projects.json", btoa(unescape(encodeURIComponent(JSON.stringify(projects, null, 2) + "\n"))), "Update portfolio projects from admin", current.sha);
           await recordSecurityEvent(env, "portfolio_projects_updated", ip, { count: projects.length });
