@@ -22,7 +22,7 @@ const realProjects = (projects as any[]).filter((p) =>
 const galleryHash = createHash('sha256');
 for (const project of realProjects) {
   galleryHash.update(JSON.stringify(project));
-  const relativeCover = String(project.cover).replace(/^\\/+/, '');
+  const relativeCover = String(project.cover).replace(/^\/+/, '');
   const coverPath = resolve(process.cwd(), 'public', relativeCover);
   if (existsSync(coverPath)) galleryHash.update(readFileSync(coverPath));
 }
