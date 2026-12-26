@@ -40,7 +40,7 @@ const fa = lang === 'fa';
       <label class="order-field"><span>{fa ? 'زمان موردنیاز تحویل' : 'Required delivery date'} <i class="required-mark" aria-hidden="true">*</i></span><input name="deadline" type="date" required></label>
       <label class="order-field order-full"><span>{fa ? 'لینک نمونه یا مرجع (اختیاری)' : 'Reference link (optional)'}</span><input name="referenceUrl" type="url" maxlength="2048" dir="ltr" placeholder="https://"></label>
     </div>
-    <label class="order-privacy"><input name="privacyAccepted" type="checkbox" required><span>{fa ? 'قبول کردن ذخیره اطلاعات شخصی' : 'Accept personal data storage'}</span></label>
+    <p class="order-data-note">{fa ? 'اطلاعات سفارش در پایگاه داده خصوصی ذخیره می‌شود' : 'Order information is stored in a private database.'}</p><label class="order-privacy"><input name="privacyAccepted" type="checkbox" required><span>{fa ? 'قبول کردن ذخیره اطلاعات شخصی' : 'Accept personal data storage'} <i class="required-mark" aria-hidden="true">*</i></span></label>
     <div class="order-submit-row"><button id="submitProjectOrder" class="btn primary" type="submit">{fa ? 'ارسال سفارش' : 'Submit request'}</button><span id="orderSubmitStatus" class="order-status" role="status" aria-live="polite"></span></div>
   </form>
 </section>
