@@ -8,7 +8,7 @@
 
 The project is a static Astro website hosted on GitHub Pages, with a Cloudflare Worker providing administrator authentication and privileged APIs. The Worker uses Durable Objects with SQLite-backed state for administrator records, lockouts, and the portfolio publication queue; Cloudflare KV stores sessions, site settings, assistant knowledge, and time-limited security events. Portfolio writes are committed to the GitHub repository through the Git Data API and published by the GitHub Pages workflow.
 
-No confirmed Critical or High severity vulnerability was identified in the reviewed code paths. Several material residual risks remain, especially the inability to set response-header CSP directives on GitHub Pages, browser-readable bearer session storage, lack of MFA, and supply-chain controls that are not fully pinned or enforced.
+No confirmed Critical or High severity vulnerability was identified in the reviewed code paths. The remaining constraints are the inability to set response-header CSP directives on GitHub Pages, browser-readable bearer session storage, the explicitly preserved no-MFA login flow, and the need for a separate backup strategy for standalone KV data.
 
 This change improves the audit trail for portfolio mutations by recording the responsible administrator and the exact affected project slugs. It does not change the administrator login flow, Worker bindings, secrets, hosting, or portfolio publication architecture.
 
@@ -64,6 +64,8 @@ There is no application SQL database or Supabase integration in the reviewed imp
 ### Browser and build security
 
 - A generated CSP meta policy restricts script sources and disables inline event-handler attributes.
+- Security and Pages workflow actions are pinned to immutable commit SHAs.
+- ClamAV scans portfolio media and blocks Pages deployment if malware is detected.
 - The admin policy does not allow `unsafe-inline` in `script-src` or `unsafe-eval`.
 - The service worker caches same-origin static assets only, not HTML documents or API responses.
 - Automated security checks include dependency auditing, regression tests, CodeQL, a non-destructive live smoke test, and an OWASP ZAP passive baseline scan.
@@ -73,13 +75,13 @@ There is no application SQL database or Supabase integration in the reviewed imp
 | ID | Severity | Finding | Status |
 |---|---|---|---|
 | A-01 | Medium | GitHub Pages cannot deliver a response-header CSP from the repository. A CSP meta element cannot enforce `frame-ancestors`; the admin page's frame-busting script is only a fallback. | Identified; hosting/header configuration required |
-| A-02 | Medium | The administrator bearer token is held in browser session storage and is therefore readable by same-origin JavaScript. A successful XSS could steal an active token. | Identified; architectural trade-off |
+| A-02 | Medium | The administrator bearer token is held in browser session storage and is therefore readable by same-origin JavaScript. A successful XSS could steal an active token. | Retained: the Pages site and Worker API are on different sites (`github.io` and `workers.dev`); moving to a cross-site HttpOnly cookie would require credentialed CORS and browser third-party/partitioned-cookie support, which is not a safe drop-in change. A first-party custom domain and compatibility testing are prerequisites. |
 | A-03 | Medium (accepted constraint) | MFA is not active in the login route. The user explicitly requires the current login stages to remain unchanged, so this review does not add MFA or another step. | Intentionally unchanged |
-| A-04 | Medium | Portfolio media is publicly hosted and signature-validated, but the repository does not show a malware-scanning or decode-and-re-encode pipeline. | Identified; not implemented |
-| A-05 | Low/Medium | GitHub Actions dependencies use version tags (for example, `@v4`/`@v5`) rather than immutable commit-SHA pins. | Identified; supply-chain hardening recommended |
-| A-06 | Low/Medium | The ZAP passive scan is configured with `continue-on-error: true`; findings do not currently fail the workflow. A passive scan is not an active penetration test. | Identified; CI policy decision required |
+| A-04 | Medium | Portfolio media is publicly hosted and signature-validated. | ClamAV scanning is now a blocking step in the GitHub Pages deployment workflow. Decode-and-re-encode remains a separate future control. |
+| A-05 | Low/Medium | Mutable GitHub Actions tags could change the code executed by CI. | The first-party actions used by the security and Pages workflows are pinned to full 40-character commit SHAs; Dependabot continues to monitor GitHub Actions updates. |
+| A-06 | Low/Medium | Passive ZAP baseline findings were previously non-blocking. | The `continue-on-error` override has been removed; ZAP errors now fail the security job. The `-I` option still treats warnings as informational. This is a passive baseline, not an active penetration test. |
 | A-07 | Low | Security events include raw IP addresses and administrator identifiers and are retained for 30 days. Access is restricted, but this is still personal/security-sensitive data. | Existing operational behavior; retention/privacy review recommended |
-| A-08 | Not verifiable from repository | Backup policy and restoration of Durable Object/KV state have not been demonstrated by repository code or this review. | Requires Cloudflare/account-level verification |
+| A-08 | Medium | Standalone Cloudflare KV data has no repository-managed independent export/restore process. | Cloudflare SQLite-backed Durable Objects provide 30-day point-in-time recovery for each object. This covers the `SecurityGuard` SQLite records, not the separate `SECURITY_KV` namespace. Durable Object export is for one object at a time and is not a fleet backup. KV export/restore and an actual recovery drill remain outstanding; see the backup section below. |
 
 No SQL/NoSQL injection path was identified in the reviewed Worker data access: Durable Object SQL calls use bound parameters. No public database service or client-side privileged database key was found in the reviewed architecture.
 
@@ -102,12 +104,14 @@ Regression tests assert audit attribution and explicitly protect the established
 - Regression tests for the audit event shape.
 - Regression tests that the login route continues to use the existing three stages and does not invoke OTP/TOTP.
 
-### Requires CI execution
+### CI verification on the initial audit PR revision
 
-- Full `npm run test:security`.
-- `npm audit --omit=dev --audit-level=high`.
-- Static-site production build and Pages deployment verification.
-- CodeQL and live security smoke checks.
+- Dependency audit, cryptographic regression tests, Worker syntax checks, CodeQL, static-site build, service-worker/cache checks, SEO metadata, internal links, and mobile layout/touch smoke tests all passed.
+- The non-destructive production smoke test is intentionally skipped on pull-request events and must be checked after a push to `main`.
+
+### CI verification after the additional hardening
+
+- Must be re-run for the updated workflow pins, ClamAV scan, and blocking ZAP policy before merge.
 
 A passing static test suite does not establish that penetration testing has been completed.
 
@@ -121,13 +125,24 @@ A passing static test suite does not establish that penetration testing has been
 ## 6. External configuration and maintenance
 
 1. Keep GitHub Pages as the hosting platform. If response-header controls are later required, evaluate a compatible edge/header configuration without moving the site to Cloudflare Pages.
-2. Review GitHub Actions permissions, environment protection, and immutable action pinning.
-3. Decide whether passive ZAP findings should block merges; retain the report artifact either way.
-4. Verify Cloudflare Durable Object/KV backup and recovery capabilities and document a restoration exercise.
-5. Review the 30-day security-event retention and raw-IP access policy.
-6. Consider an image re-encoding/scanning pipeline if the media workflow can support it without changing the public portfolio format.
-7. Continue scheduled dependency audits, CodeQL analysis, and non-destructive production smoke tests.
+2. Keep GitHub Actions permissions minimal, protect the `github-pages` environment, and let Dependabot update pinned action SHAs.
+3. Keep the passive ZAP report and investigate any warning/error; errors now block the security workflow.
+4. Use the Cloudflare SQLite Durable Object 30-day PITR capability as a recovery option for the `SecurityGuard` SQLite object instances; document bookmarks and restoration approvals before a recovery.
+5. Design and test an independent export/restore process for the standalone `SECURITY_KV` namespace, including settings, sessions, assistant knowledge, and security events. Do not assume Durable Object PITR covers this separate binding.
+6. Review the 30-day security-event retention and raw-IP access policy.
+7. Consider image decode-and-re-encode after malware scanning if the media workflow can support it without changing the public portfolio format.
+8. Continue scheduled dependency audits, CodeQL analysis, and non-destructive production smoke tests.
 
-## 7. Authentication preservation statement
+## 7. Backup and recovery assessment
+
+- `SecurityGuard` is implemented as a SQLite-backed Durable Object class. Cloudflare documents point-in-time recovery for SQLite-backed Durable Objects for up to 30 days. Recovery is performed in place and replaces the selected object's current state with the selected historical state.
+- The application also uses the separate `SECURITY_KV` binding for sessions, site theme, assistant knowledge, and security events. Durable Object PITR does not cover this separate KV namespace.
+- Cloudflare's Durable Object database export is a per-object diagnostic/export operation, not a bulk fleet backup or a restore mechanism. The current repository does not contain an automated KV export/restore job.
+- No backup schedule, off-account copy, or successful restore drill for `SECURITY_KV` was verified during this review. Treat KV recovery as an outstanding operational requirement, not as a completed backup control.
+- Before introducing automated backup, provision and authorize a private destination, define encryption/access/retention, and test restore of the exact KV key families without exposing session tokens or secrets.
+
+## 8. Authentication preservation statement
+
+## 8. Authentication preservation statement
 
 This audit does not alter the login stages, credential fields, administrator allowlist, password hash format, password iteration count, session token format, session duration, or lockout thresholds. The current login flow remains the required shared credentials → allowlisted email → personal password sequence.
