@@ -252,7 +252,7 @@ test("project order form has strict Iranian phone input, required budget/deadlin
   const sitemap = readFileSync(new URL("src/pages/[sitemap].xml.ts", root), "utf8");
   assert.match(form, /maxlength="10" minlength="10" pattern="\[1-9\]\[0-9\]\{9\}"/);
   assert.match(form, /phone: '\+98' \+ phoneDigits/);
-  assert.match(form, /name="budget" type="number"[^>]*required/);
+  assert.match(form, /name="budget" type="text" data-charset="budget"[^>]*required/);
   assert.match(form, /name="deadline" type="date" required/);
   assert.match(form, /aria-live="polite"/);
   assert.match(form, /orderId/);
