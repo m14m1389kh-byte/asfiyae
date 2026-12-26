@@ -8,7 +8,9 @@ if (panel) {
   const status = $('[data-auth-status]');
   let mode: 'login' | 'register' = 'login';
   let user: {id:string;email:string;displayName:string}|null = null;
-  let activeThread = '';\n  let sessionToken = '';\n  try { sessionToken = sessionStorage.getItem('asfiyae-customer-session') || ''; } catch {}
+  let activeThread = '';
+  let sessionToken = '';
+  try { sessionToken = sessionStorage.getItem('asfiyae-customer-session') || ''; } catch {}
   const t = (faText:string,enText:string) => fa ? faText : enText;
   const fmtDate = (value:string) => { try { return new Date(value).toLocaleDateString(fa?'fa-IR':'en-US'); } catch { return value; } };
   async function request(path:string, options:RequestInit = {}) {
