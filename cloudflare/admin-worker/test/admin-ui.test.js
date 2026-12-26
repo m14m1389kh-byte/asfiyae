@@ -107,3 +107,20 @@ test("admin security cards, nested portfolio navigation and contextual stats are
   assert.doesNotMatch(adminHtml, /msg\(\$\("appMessage"\),"هشدار امنیتی:/, "normal login events must not be shown as security warnings");
   assert.doesNotMatch(adminHtml, /if\(events\.length\)\{const latest=events\[0\]/);
 });
+
+test("portfolio edits and deletes submit a baseline for conflict-safe updates", () => {
+  assert.match(adminHtml, /baseProjects:projects/);
+  assert.match(adminHtml, /const p=\{\.\.\.\(old\|\|\{\}\)/);
+  assert.match(adminHtml, /project_conflict/);
+});
+
+test("portfolio edit preserves existing metadata when rebuilding the editable fields", () => {
+  assert.match(adminHtml, /const p=\{\.\.\.\(old\|\|\{\}\),id:slug,slug,category:categoryValue/);
+  assert.match(adminHtml, /if\(err\.message==="project_conflict"\)await load\(\)/);
+});
+
+test("portfolio API treats audit logging as best-effort after a successful repository write", () => {
+  const worker = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /ASFIYAE_PORTFOLIO_AUDIT_WRITE_FAILED/);
+  assert.match(worker, /if \(error\.message === "github_write_409" && base && attempt < 2\) continue/);
+});

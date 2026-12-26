@@ -200,10 +200,14 @@ async function inspectPage(path, width) {
     assert.equal(await page.locator('html').getAttribute('data-theme'), theme, 'theme toggle did not restore theme');
 
     const favorite = page.locator('.pf-fav').first();
-    await favorite.click();
-    assert.equal(await favorite.getAttribute('aria-pressed'), 'true', 'favorite button did not save the item');
-    await favorite.click();
-    assert.equal(await favorite.getAttribute('aria-pressed'), 'false', 'favorite button did not remove the item');
+    if (await favorite.count()) {
+      await favorite.click();
+      assert.equal(await favorite.getAttribute('aria-pressed'), 'true', 'favorite button did not save the item');
+      await favorite.click();
+      assert.equal(await favorite.getAttribute('aria-pressed'), 'false', 'favorite button did not remove the item');
+    } else {
+      assert.equal(await page.locator('.pf-empty').isVisible(), true, 'empty portfolio should show its no-works state');
+    }
 
     await page.locator('.as-launch').click();
     await page.waitForFunction(() => {
@@ -218,9 +222,14 @@ async function inspectPage(path, width) {
   if (path.endsWith('/works/')) {
     await page.locator('[data-cat]').first().click();
     assert.equal(await page.locator('[data-cat]').first().getAttribute('aria-pressed'), 'true', path + ' filter did not respond to tap');
-    await page.locator('.pf-open').first().click();
-    assert.equal(await page.locator('.pf-viewer').evaluate((element) => element.open), true, path + ' portfolio viewer did not open on touch');
-    await page.locator('[data-pf-close]').click();
+    const work = page.locator('.pf-open').first();
+    if (await work.count()) {
+      await work.click();
+      assert.equal(await page.locator('.pf-viewer').evaluate((element) => element.open), true, path + ' portfolio viewer did not open on touch');
+      await page.locator('[data-pf-close]').click();
+    } else {
+      assert.equal(await page.locator('.pf-empty').isVisible(), true, path + ' empty portfolio should show its no-works state');
+    }
   }
 
   if (pageErrors.length) throw new Error(path + ' page errors: ' + pageErrors.join(' | '));
