@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { base32Encode, passwordHash, verifyPasswordHash, verifyTotp } from "./security-crypto.js";
 import { BLOCK_DURATION_MS, getBlockUntil, getDurationUntil, isBlockActive, isPermanentBlock } from "./security-policy.js";
+import { applyProjectChanges, cleanProjects, getProjectChanges } from "./project-policy.js";
 
 const API = "https://api.github.com";
 const COOKIE = "asfiyae_admin";
@@ -461,28 +462,6 @@ async function writeFile(env, path, content, message, sha) {
   if (!r.ok) throw new Error("github_write_" + r.status);
   return r.json();
 }
-function cleanProjects(value) {
-  if (!Array.isArray(value) || value.length > 500) throw new Error("invalid_projects");
-  const slugs = new Set();
-  return value.map(p => {
-    if (!p || typeof p !== "object") throw new Error("invalid_project");
-    const slug = String(p.slug || p.id || "").toLowerCase();
-    if (!/^[a-z0-9][a-z0-9-]{1,63}$/.test(slug) || slugs.has(slug)) throw new Error("invalid_slug");
-    slugs.add(slug);
-    if (!["video","ai-video","poster"].includes(p.category)) throw new Error("invalid_category");
-    if (p.category !== "poster" && !["vertical","horizontal"].includes(p.orientation)) throw new Error("invalid_orientation");
-    const title = { fa: String(p.title?.fa || "").slice(0,160), en: String(p.title?.en || "").slice(0,160) };
-    const description = { fa: String(p.description?.fa || "").slice(0,2000), en: String(p.description?.en || "").slice(0,2000) };
-    if (!title.fa) throw new Error("title_required");
-    if (!p.cover || !/^media\/portfolio\/[a-z0-9-]+\.(?:jpg|jpeg|png|webp|gif|avif)$/.test(p.cover)) throw new Error("cover_image_required");
-    if (p.category !== "poster" && !isAparatVideoUrl(p.videoUrl)) throw new Error("valid_aparat_url_required");
-    const out = { id: slug, slug, category: p.category, title, description };
-    if (p.orientation) out.orientation = p.orientation;
-    if (p.cover) out.cover = p.cover;
-    if (p.category !== "poster") out.videoUrl = p.videoUrl;
-    return out;
-  });
-}
 async function handle(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -809,17 +788,35 @@ async function handle(request, env) {
       request = bounded;
       if (!hasJsonContentType(request)) return json({ error: "unsupported_media_type" }, 415, headers);
       const data = await request.json();
-      const projects = cleanProjects(data.projects);
-      const current = await readProjects(env);
-      const before = new Map(current.projects.map(item => [String(item.slug || item.id), item]));
-      const after = new Map(projects.map(item => [String(item.slug || item.id), item]));
-      const added = [...after.keys()].filter(key => !before.has(key));
-      const removed = [...before.keys()].filter(key => !after.has(key));
-      const changed = [...after.keys()].filter(key => before.has(key) && JSON.stringify(before.get(key)) !== JSON.stringify(after.get(key)));
-      if ((added.length && !permitted("content:create")) || (removed.length && !permitted("content:delete")) || (changed.length && !permitted("content:update"))) return json({ error: "forbidden" }, 403, headers);
-      await writeFile(env, "data/projects.json", btoa(unescape(encodeURIComponent(JSON.stringify(projects, null, 2) + "\n"))), "Update portfolio projects from admin", current.sha);
-      await recordSecurityEvent(env, "portfolio_projects_updated", ip, { count: projects.length });
-      return json({ ok: true, count: projects.length }, 200, headers);
+      const desired = cleanProjects(data.projects);
+      const base = Array.isArray(data.baseProjects) ? cleanProjects(data.baseProjects) : null;
+      const intended = base ? getProjectChanges(base, desired) : null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const current = await readProjects(env);
+        let projects;
+        let changes;
+        try {
+          projects = base
+            ? applyProjectChanges(current.projects, base, cleanProjects(data.projects, current.projects))
+            : cleanProjects(data.projects, current.projects);
+          changes = intended || getProjectChanges(cleanProjects(current.projects, current.projects), projects);
+        } catch (error) {
+          if (error.message === "project_conflict") return json({ error: "project_conflict" }, 409, headers);
+          throw error;
+        }
+        if ((changes.added.length && !permitted("content:create")) || (changes.removed.length && !permitted("content:delete")) || (changes.changed.length && !permitted("content:update"))) return json({ error: "forbidden" }, 403, headers);
+        if (!changes.added.length && !changes.removed.length && !changes.changed.length) return json({ ok: true, count: projects.length }, 200, headers);
+        try {
+          await writeFile(env, "data/projects.json", btoa(unescape(encodeURIComponent(JSON.stringify(projects, null, 2) + "\n"))), "Update portfolio projects from admin", current.sha);
+          await recordSecurityEvent(env, "portfolio_projects_updated", ip, { count: projects.length });
+          return json({ ok: true, count: projects.length }, 200, headers);
+        } catch (error) {
+          if (error.message === "github_write_409" && base && attempt < 2) continue;
+          if (error.message === "github_write_409") return json({ error: "project_conflict" }, 409, headers);
+          throw error;
+        }
+      }
+      return json({ error: "project_conflict" }, 409, headers);
     }
     if (path === "/api/upload" && request.method === "POST") {
       if (!permitted("media:upload")) return json({ error: "forbidden" }, 403, headers);
