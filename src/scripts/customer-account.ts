@@ -1,4 +1,5 @@
-declare global { interface Window { __ASFIYAE_WORK_INDEX__?: Record<string,string> } }\nconst API = 'https://asfiyae-admin-api.m14m1389kh.workers.dev';
+declare global { interface Window { __ASFIYAE_WORK_INDEX__?: Record<string,string> } }
+const API = 'https://asfiyae-admin-api.m14m1389kh.workers.dev';
 const panel = document.querySelector<HTMLDialogElement>('#customerAccount');
 if (panel) {
   const fa = panel.dataset.lang === 'fa';
