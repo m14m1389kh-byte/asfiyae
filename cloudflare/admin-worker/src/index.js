@@ -854,11 +854,9 @@ async function handle(request, env) {
         const state = await getPortfolioPublishState(env, sha);
         const queue = adminGuard(env);
         if (state.state === "superseded") {
-          if (requestId) await queue.setPortfolioCommit(requestId, state.supersededBy, Date.now());
-          else await queue.replacePortfolioCommit(sha, state.supersededBy, Date.now());
+          await queue.replacePortfolioCommit(sha, state.supersededBy, Date.now());
         } else if (state.state === "published") {
-          if (requestId) await queue.releasePortfolio(requestId);
-          else await queue.releasePortfolioByCommit(sha);
+          await queue.releasePortfolioByCommit(sha);
         } else if (requestId) await queue.touchPortfolio(requestId, Date.now(), 60 * 60 * 1000);
         return json(state, 200, headers);
       } catch (error) {
@@ -907,8 +905,8 @@ async function handle(request, env) {
       if (!slot.acquired && slot.activeCommitSha) {
         try {
           const previousState = await getPortfolioPublishState(env, slot.activeCommitSha);
-          if (previousState.state === "superseded") await queue.setPortfolioCommit(slot.activeRequestId, previousState.supersededBy, Date.now());
-          else if (previousState.state === "published") await queue.releasePortfolio(slot.activeRequestId);
+          if (previousState.state === "superseded") await queue.replacePortfolioCommit(slot.activeCommitSha, previousState.supersededBy, Date.now());
+          else if (previousState.state === "published") await queue.releasePortfolioByCommit(slot.activeCommitSha);
         } catch {}
         slot = await queue.claimPortfolio(requestId, Date.now(), queueLeaseMs);
       }
