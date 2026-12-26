@@ -605,7 +605,7 @@ async function handle(request, env) {
     try { data = await bounded.json(); } catch { return json({ error: "invalid_request" }, 400, headers); }
     if (data && typeof data.website === "string" && data.website.trim()) return json({ ok: true, orderId: "" }, 202, headers);
     try {
-      const created = await createOrder(data, ip, env);
+      const customer = await customerSession(request, env).catch(() => null);\n      const created = await createOrder(data, ip, env, new Date(), customer?.id || null);
       return json({ ok: true, orderId: created.id, createdAt: created.createdAt }, 201, headers);
     } catch (error) {
       const code = String(error && error.message || "");
