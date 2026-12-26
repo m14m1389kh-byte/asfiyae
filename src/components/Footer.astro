@@ -19,7 +19,7 @@ const showCta = page !== 'about' && page !== 'contact';
     <div class="cta-band">
       <span class="cta-icon" aria-hidden="true"><Icon name="contact" /></span>
       <p><strong>{fa ? 'پروژه‌ای در ذهن دارید؟' : 'Have a project in mind?'}</strong><small>{fa ? 'موضوع، نوع کار و زمان مورد نظرتان را بگویید.' : 'Tell us the subject, type of work and timing.'}</small></p>
-      <a href={url(lang, 'contact/')}>{t.contact}</a>
+      <a href={url(lang, 'order/')}>{t.order}</a>
     </div>
   </aside>
 )}
@@ -31,7 +31,7 @@ const showCta = page !== 'about' && page !== 'contact';
     </div>
     <nav aria-label={t.quickAccess}>
       <h2>{t.quickAccess}</h2>
-      {(['works', 'backstage', 'about', 'social', 'contact'] as const).map((p) => <a href={url(lang, `${p}/`)}>{t[p]}</a>)}
+      {(['works', 'order', 'backstage', 'about', 'social', 'contact'] as const).map((p) => <a href={url(lang, `${p}/`)}>{t[p]}</a>)}
     </nav>
     <div>
       <h2>{t.categories}</h2>
