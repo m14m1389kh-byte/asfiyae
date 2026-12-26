@@ -12,7 +12,7 @@ const { lang, page = '' } = Astro.props as { lang: Lang; page?: string };
 const t = ui[lang];
 const fa = lang === 'fa';
 // صفحه‌های «درباره ما» و «ارتباط با ما» دعوت به همکاری خودشان را دارند
-const showCta = page !== 'about' && page !== 'contact';
+const showCta = page !== 'about' && page !== 'contact' && page !== 'order';
 ---
 {showCta && (
   <aside class="wrap cta-wrap">
