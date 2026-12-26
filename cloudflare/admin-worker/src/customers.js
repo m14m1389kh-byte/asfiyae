@@ -17,9 +17,6 @@ function cookieToken(request) {
   const match = raw.match(/(?:^|;\s*)asfiyae_customer=([A-Za-z0-9_-]{40,100})(?:;|$)/);
   return match ? match[1] : "";
 }
-export function customerCookie(token, maxAge = SESSION_SECONDS) {
-  return "asfiyae_customer=" + token + "; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=" + maxAge;
-}
 export async function customerRegister(data, env, ip = 'unknown') {
   if (!env.ORDERS_DB || !env.SESSION_SECRET) throw new Error("accounts_unavailable");
   const email = cleanText(data?.email, 254).toLowerCase();
@@ -71,6 +68,8 @@ export async function customerSession(request, env) {
   const token = cookieToken(request);
   if (!token || !env.ORDERS_DB) return null;
   const hash = await sha256(token), now = nowIso();
+  await env.ORDERS_DB.prepare("DELETE FROM customer_sessions WHERE expires_at<=?").bind(now).run();
+  await env.ORDERS_DB.prepare("DELETE FROM customer_auth_attempts WHERE attempted_at<?").bind(new Date(Date.now()-24*60*60*1000).toISOString()).run();
   const session = await env.ORDERS_DB.prepare("SELECT s.user_id,u.email,u.display_name,u.status,u.created_at FROM customer_sessions s JOIN customer_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?")
     .bind(hash,now).first();
   if (!session || session.status !== "active") return null;
