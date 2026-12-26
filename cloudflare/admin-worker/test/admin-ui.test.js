@@ -129,7 +129,13 @@ test("portfolio mutations use one atomic Git commit and expose real Pages deploy
   assert.match(worker, /ASFIYAE_PORTFOLIO_AUDIT_WRITE_FAILED/);
   assert.match(worker, /atomic_transaction_required/);
   assert.match(adminHtml, /api\/portfolio\/transaction/);
-  assert.match(adminHtml, /monitorPublication\(result.commitSha\)/);
+  assert.match(adminHtml, /monitorPublication\(result.commitSha,result.requestId\)/);
+  assert.match(adminHtml, /function submitPortfolioTransaction\(payload\)/);
+  assert.match(adminHtml, /portfolio_queued/);
+  assert.match(worker, /CREATE TABLE IF NOT EXISTS portfolio_queue/);
+  assert.match(worker, /claimPortfolio\(requestId/);
+  assert.match(worker, /releasePortfolio\(requestId\)/);
+  assert.match(worker, /getPortfolioPublishState\(env, sha\)/);
   assert.doesNotMatch(adminHtml, /api\/upload/);
   assert.doesNotMatch(adminHtml, /api\/projects.*method:"PUT"/);
   assert.doesNotMatch(adminHtml, /api\/media\?path=/);
