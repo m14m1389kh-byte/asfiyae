@@ -26,7 +26,7 @@ while (Date.now() < deadline) {
       if (missing.length) throw new Error(check.label + " is missing portfolio IDs: " + missing.join(", "));
 
       if (check.path === "fa/") {
-        const data = html.match(/<script\b[^>]*class="lab-data"[^>]*>([\s\\S]*?)<\/script>/);
+        const data = html.match(/<script\b[^>]*class="lab-data"[^>]*>([\s\S]*?)<\/script>/);
         if (!data) throw new Error("homepage is missing the rotating gallery data");
         const gallery = JSON.parse(data[1]);
         const version = html.match(/data-version="([a-f0-9]{16})"/)?.[1];
@@ -48,7 +48,7 @@ while (Date.now() < deadline) {
     }
     const homepage = await fetch(new URL("fa/", baseUrl), { cache: "no-store", headers: { "cache-control": "no-cache" } });
     const homepageHtml = await homepage.text();
-    const galleryData = homepageHtml.match(/<script\b[^>]*class="lab-data"[^>]*>([\s\\S]*?)<\/script>/);
+    const galleryData = homepageHtml.match(/<script\b[^>]*class="lab-data"[^>]*>([\s\S]*?)<\/script>/);
     if (!galleryData) throw new Error("homepage rotating gallery data is unavailable");
     const gallery = JSON.parse(galleryData[1]);
     for (const item of gallery.filter(item => item.image)) {
