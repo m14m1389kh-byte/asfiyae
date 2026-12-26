@@ -1,4 +1,3 @@
-declare global { interface Window { __ASFIYAE_WORK_INDEX__?: Record<string,string> } }
 const API = 'https://asfiyae-admin-api.m14m1389kh.workers.dev';
 const panel = document.querySelector<HTMLDialogElement>('#customerAccount');
 if (panel) {
@@ -58,7 +57,7 @@ if (panel) {
   }
   async function renderFavorites(ids:string[]) {
     const target=$('[data-favorites-list]');target.replaceChildren();
-    const index:any=window.__ASFIYAE_WORK_INDEX__||{};
+    const index:Record<string,string>={};
     if(!ids.length) return empty(target,t('هنوز اثری ذخیره نکرده‌اید.','You have not saved any work yet.'));
     for(const id of ids){const card=node('article','account-item','');card.append(node('strong','',index[id]||id));const link=node('a','','');link.setAttribute('href',(fa?'/q7n4-vx29-kp/fa/works/':'/q7n4-vx29-kp/en/works/')+encodeURIComponent(id)+'/');link.textContent=t('مشاهده اثر','View work');card.append(link);target.append(card);}
   }
