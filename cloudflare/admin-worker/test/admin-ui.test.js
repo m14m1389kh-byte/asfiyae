@@ -147,6 +147,9 @@ test("portfolio mutations use one atomic Git commit and expose real Pages deploy
   assert.match(worker, /claimPortfolio\(requestId/);
   assert.match(worker, /releasePortfolio\(requestId\)/);
   assert.match(worker, /getPortfolioPublishState\(env, sha\)/);
+  assert.match(worker, /else if \(state\.state === "published"\)/);
+  assert.doesNotMatch(worker, /state\.state === "published" \|\| state\.state === "failed"/, "failed Pages runs must not release the queue");
+  assert.match(adminHtml, /while\(true\)\{[\s\S]*?state\.state==="failed"[\s\S]*?continue;/, "the owner keeps monitoring a failed deployment while the queue stays paused");
   assert.doesNotMatch(adminHtml, /api\/upload/);
   assert.doesNotMatch(adminHtml, /api\/projects.*method:"PUT"/);
   assert.doesNotMatch(adminHtml, /api\/media\?path=/);
