@@ -11,5 +11,6 @@ const lang = Astro.params.lang as Lang;
     <h1>{ui[lang].contact}</h1>
     <p>{lang === 'fa' ? 'موضوع، نوع کار و زمان مورد نظرتان را با ما در میان بگذارید.' : 'Tell us the subject, type of work and timing you have in mind.'}</p>
     <div class="contact-card"><Contacts lang={lang} /></div>
+    <p class="contact-order-cta"><a class="btn" href={`../../${lang}/order/`}>{ui[lang].order}</a></p>
   </section>
 </Base>
