@@ -97,7 +97,7 @@ export async function customerOrders(env, userId) {
   return result.results || [];
 }
 export async function listCustomerThreads(env, userId) {
-  const result = await env.ORDERS_DB.prepare("SELECT id,subject,status,created_at,updated_at,last_message_at FROM support_threads WHERE user_id=? ORDER BY updated_at DESC LIMIT 100").bind(userId).all();
+  const result = await env.ORDERS_DB.prepare("SELECT t.id,t.subject,t.status,t.created_at,t.updated_at,t.last_message_at,(SELECT COUNT(*) FROM support_messages m WHERE m.thread_id=t.id AND m.sender_type='admin' AND m.read_at IS NULL) AS unread_count FROM support_threads t WHERE t.user_id=? ORDER BY t.updated_at DESC LIMIT 100").bind(userId).all();
   return result.results || [];
 }
 export async function customerThreadMessages(env, userId, threadId) {
