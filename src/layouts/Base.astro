@@ -6,6 +6,7 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import SearchDialog from '../components/SearchDialog.astro';
 import Assistant from '../components/Assistant.astro';
+import AccountPanel from '../components/AccountPanel.astro';
 import Seo from '../components/Seo.astro';
 import { ui, type Lang } from '../utils/i18n';
 import { brand, pages } from '../utils/seo';
@@ -191,11 +192,13 @@ const path = Astro.props.path ?? (page ? `${page}/` : '');
     <a class="skip" href="#main">{ui[lang].skip}</a>
     <Header lang={lang} page={page} />
     <SearchDialog lang={lang} />
+    <AccountPanel lang={lang} />
     <main id="main"><slot /></main>
     <Footer lang={lang} page={page} />
     <Assistant lang={lang} />
     <script>
       import '../scripts/header';
+      import '../scripts/customer-account';
       import '../scripts/scroll';
       import '../scripts/ape';
       import '../scripts/service-worker';

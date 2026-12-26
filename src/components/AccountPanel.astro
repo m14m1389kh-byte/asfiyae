@@ -1,0 +1,63 @@
+---
+import Icon from './Icon.astro';
+import type { Lang } from '../utils/i18n';
+const { lang } = Astro.props as { lang: Lang };
+const fa = lang === 'fa';
+---
+<dialog class="account-panel" id="customerAccount" aria-labelledby="accountTitle" data-lang={lang}>
+  <div class="account-panel-inner">
+    <header class="account-panel-head">
+      <div><span class="account-eyebrow">ASFIYAE / ACCOUNT</span><h2 id="accountTitle">{fa ? 'حساب کاربری' : 'Your account'}</h2></div>
+      <button class="icon-btn boxed" type="button" data-account-close aria-label={fa ? 'بستن' : 'Close'}><Icon name="close" /></button>
+    </header>
+    <div class="account-panel-content">
+      <section data-account-auth>
+        <p class="account-lead" data-auth-lead>{fa ? 'برای دسترسی به سفارش‌ها و پشتیبانی وارد شوید یا حساب بسازید.' : 'Sign in or create an account to access orders and support.'}</p>
+        <form class="account-form" data-auth-form>
+          <label><span>{fa ? 'نام نمایشی' : 'Display name'}</span><input name="displayName" autocomplete="name" minlength="2" maxlength="80" data-register-only></label>
+          <label><span>{fa ? 'ایمیل' : 'Email'}</span><input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+          <label><span>{fa ? 'رمز عبور' : 'Password'}</span><input name="password" type="password" autocomplete="current-password" minlength="12" maxlength="256" required></label>
+          <p class="account-hint" data-password-hint>{fa ? 'حداقل ۱۲ نویسه؛ رمز را در اختیار دیگران قرار ندهید.' : 'At least 12 characters. Keep your password private.'}</p>
+          <button class="btn primary" type="submit" data-auth-submit>{fa ? 'ورود' : 'Sign in'}</button>
+          <button class="account-switch" type="button" data-auth-switch>{fa ? 'حساب ندارید؟ ثبت‌نام کنید' : 'New here? Create an account'}</button>
+          <p class="account-status" role="status" aria-live="polite" data-auth-status></p>
+        </form>
+      </section>
+      <section data-account-home hidden>
+        <div class="account-user">
+          <span class="account-avatar"><Icon name="user" /></span>
+          <div><strong data-user-name></strong><small data-user-email></small></div>
+        </div>
+        <nav class="account-nav" aria-label={fa ? 'بخش‌های حساب' : 'Account sections'}>
+          <button type="button" data-account-view="overview" class="is-active"><Icon name="dashboard"/>{fa ? 'نمای کلی' : 'Overview'}</button>
+          <button type="button" data-account-view="orders"><Icon name="orders"/>{fa ? 'سفارش‌های من' : 'My orders'}<span data-order-count></span></button>
+          <button type="button" data-account-view="favorites"><Icon name="heart"/>{fa ? 'علاقه‌مندی‌ها' : 'Favorites'}</button>
+          <button type="button" data-account-view="support"><Icon name="messages"/>{fa ? 'پشتیبانی' : 'Support'}<span data-support-count></span></button>
+          <button type="button" data-account-bot><Icon name="messages"/>{fa ? 'دستیار خودکار' : 'AI assistant'}</button>
+        </nav>
+        <div class="account-view" data-view="overview">
+          <h3>{fa ? 'خلاصه حساب' : 'Account overview'}</h3>
+          <p>{fa ? 'از این بخش می‌توانید سفارش‌ها، آثار ذخیره‌شده و پیام‌های پشتیبانی را مدیریت کنید.' : 'Manage your orders, saved work and support conversations here.'}</p>
+          <div class="account-stats"><div><strong data-stat-orders>۰</strong><small>{fa ? 'سفارش' : 'Orders'}</small></div><div><strong data-stat-favorites>۰</strong><small>{fa ? 'علاقه‌مندی' : 'Favorites'}</small></div><div><strong data-stat-unread>۰</strong><small>{fa ? 'پیام جدید' : 'New messages'}</small></div></div>
+        </div>
+        <div class="account-view" data-view="orders" hidden><h3>{fa ? 'پیگیری سفارش‌ها' : 'Order tracking'}</h3><div data-orders-list class="account-list"></div></div>
+        <div class="account-view" data-view="favorites" hidden><h3>{fa ? 'آثار موردعلاقه' : 'Saved work'}</h3><p>{fa ? 'علاقه‌مندی‌ها در حساب شما ذخیره و بین دستگاه‌ها همگام می‌شوند.' : 'Favorites are saved to your account and synced across devices.'}</p><div data-favorites-list class="account-list"></div></div>
+        <div class="account-view" data-view="support" hidden>
+          <h3>{fa ? 'گفت‌وگو با پشتیبانی' : 'Support conversations'}</h3>
+          <form data-new-thread class="account-form"><label><span>{fa ? 'موضوع' : 'Subject'}</span><input name="subject" maxlength="120" required placeholder={fa ? 'موضوع پیام' : 'Message subject'}></label><label><span>{fa ? 'پیام' : 'Message'}</span><textarea name="body" rows="3" maxlength="4000" required></textarea></label><button class="btn primary" type="submit">{fa ? 'شروع گفت‌وگو' : 'Start conversation'}</button></form>
+          <div data-threads-list class="account-list"></div>
+          <section data-chat hidden class="account-chat"><button type="button" class="account-back" data-chat-back>← {fa ? 'بازگشت به گفت‌وگوها' : 'Back to conversations'}</button><h4 data-chat-title></h4><div data-chat-messages class="account-chat-messages"></div><form data-chat-form class="account-form"><label><span>{fa ? 'پاسخ شما' : 'Your reply'}</span><textarea name="body" rows="2" maxlength="4000" required></textarea></label><button class="btn primary" type="submit">{fa ? 'ارسال پیام' : 'Send message'}</button></form></section>
+        </div>
+        <footer class="account-panel-foot"><button type="button" data-account-logout><Icon name="logout"/>{fa ? 'خروج از حساب' : 'Sign out'}</button></footer>
+      </section>
+    </div>
+  </div>
+</dialog>
+<style>
+.account-panel{position:fixed;inset-block:0;inset-inline-start:0;inset-inline-end:auto;margin:0 0 0 0;width:min(430px,94vw);height:100dvh;max-height:none;padding:0;border:0;border-inline-end:1px solid var(--border);border-radius:0;background:var(--surface);color:var(--text);box-shadow:var(--shadow);overflow:hidden}
+.account-panel::backdrop{background:rgb(2 6 23/.48);backdrop-filter:blur(3px)}
+.account-panel[open]{animation:account-in .24s ease-out}
+@keyframes account-in{from{opacity:.6;transform:translateX(-18px)}to{opacity:1;transform:translateX(0)}}
+.account-panel-inner{height:100%;display:flex;flex-direction:column}.account-panel-head{display:flex;align-items:center;justify-content:space-between;padding:1.15rem 1.2rem;border-bottom:1px solid var(--border)}.account-panel-head h2{font-size:1.35rem;margin:.1rem 0 0}.account-eyebrow{font-size:.65rem;letter-spacing:.12em;color:var(--muted)}.account-panel-content{padding:1.1rem 1.2rem;overflow:auto;flex:1}.account-lead{color:var(--muted);margin:0 0 1.2rem}.account-form{display:grid;gap:.8rem}.account-form label{display:grid;gap:.3rem;font-size:.88rem;font-weight:650}.account-form input,.account-form textarea{width:100%;padding:.65rem .8rem;border:1px solid var(--border);border-radius:.75rem;background:var(--bg);color:var(--text);font:inherit}.account-hint,.account-status{font-size:.78rem;color:var(--muted);margin:0}.account-status[data-state=error]{color:#dc4c64}.account-status[data-state=success]{color:#159b75}.account-switch,.account-back{border:0;background:none;color:var(--primary);padding:.4rem;cursor:pointer;font:inherit}.account-user{display:flex;align-items:center;gap:.8rem;padding:.25rem 0 1.1rem;border-bottom:1px solid var(--border)}.account-avatar{display:grid;place-items:center;width:2.8rem;height:2.8rem;border-radius:50%;background:var(--primary-soft);color:var(--primary)}.account-user div{display:grid}.account-user small{color:var(--muted);direction:ltr;text-align:start}.account-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem;padding:1rem 0}.account-nav button{display:flex;align-items:center;gap:.5rem;padding:.65rem;border:1px solid var(--border);border-radius:.75rem;background:var(--bg);color:var(--text);font:inherit;text-align:start;cursor:pointer}.account-nav button.is-active{border-color:var(--primary);background:var(--primary-soft);color:var(--primary)}.account-nav button span{margin-inline-start:auto;font-size:.75rem}.account-view h3{font-size:1.05rem;margin:.3rem 0 .65rem}.account-view>p{color:var(--muted);font-size:.86rem}.account-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.55rem;margin-top:1rem}.account-stats div{display:grid;text-align:center;padding:.75rem .3rem;background:var(--subtle);border:1px solid var(--border);border-radius:.8rem}.account-stats strong{font-size:1.3rem}.account-stats small{color:var(--muted)}.account-list{display:grid;gap:.55rem;margin-top:.8rem}.account-item{padding:.75rem;border:1px solid var(--border);border-radius:.8rem;background:var(--bg)}.account-item strong{display:block}.account-item small{display:block;color:var(--muted)}.account-item button{margin-top:.5rem;border:0;background:none;color:var(--primary);padding:0;font:inherit;cursor:pointer}.account-panel-foot{border-top:1px solid var(--border);padding:1rem 1.2rem}.account-panel-foot button{display:flex;align-items:center;gap:.5rem;color:#dc4c64;border:0;background:none;font:inherit;cursor:pointer}.account-chat-messages{display:grid;gap:.55rem;max-height:34vh;overflow:auto;padding:.5rem 0}.account-message{padding:.65rem .75rem;border-radius:.8rem;background:var(--subtle);border:1px solid var(--border)}.account-message[data-sender=admin]{border-inline-start:3px solid var(--primary)}.account-message small{display:block;color:var(--muted);font-size:.72rem}.account-empty{color:var(--muted);font-size:.85rem;padding:.75rem;text-align:center}
+@media(prefers-reduced-motion:reduce){.account-panel[open]{animation:none}}
+</style>

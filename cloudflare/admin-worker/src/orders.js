@@ -59,7 +59,7 @@ async function hashIp(ip, secret) {
   return [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2,"0")).join("");
 }
 
-export async function createOrder(data, ip, env, now = new Date()) {
+export async function createOrder(data, ip, env, now = new Date(), userId = null) {
   if (!env.ORDERS_DB) throw new Error("orders_unavailable");
   const clean = validateOrderPayload(data, now);
   const ipHash = await hashIp(ip, env.SESSION_SECRET);
@@ -67,13 +67,13 @@ export async function createOrder(data, ip, env, now = new Date()) {
   const id = crypto.randomUUID();
   const createdAt = now.toISOString();
   const result = await env.ORDERS_DB.prepare(`INSERT INTO project_orders (
-    id, full_name, phone_e164, social_platform, social_handle, project_type,
+    id, user_id, full_name, phone_e164, social_platform, social_handle, project_type,
     format_kind, format_value, custom_width, custom_height, custom_unit,
     description, budget, deadline, reference_url, privacy_accepted_at,
     status, internal_note, ip_hash, created_at, updated_at
-  ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', '', ?, ?, ?
+  ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', '', ?, ?, ?
   WHERE (SELECT COUNT(*) FROM project_orders WHERE ip_hash = ? AND created_at >= ?) < 3`).bind(
-    id, clean.full_name, clean.phone_e164, clean.social_platform, clean.social_handle,
+    id, userId, clean.full_name, clean.phone_e164, clean.social_platform, clean.social_handle,
     clean.project_type, clean.format_kind, clean.format_value, clean.custom_width,
     clean.custom_height, clean.custom_unit, clean.description, clean.budget,
     clean.deadline, clean.reference_url, clean.privacy_accepted_at, ipHash, createdAt, createdAt, ipHash, cutoff
