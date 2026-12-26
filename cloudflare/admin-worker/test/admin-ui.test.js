@@ -118,3 +118,9 @@ test("portfolio edit preserves existing metadata when rebuilding the editable fi
   assert.match(adminHtml, /const p=\{\.\.\.\(old\|\|\{\}\),id:slug,slug,category:categoryValue/);
   assert.match(adminHtml, /if\(err\.message==="project_conflict"\)await load\(\)/);
 });
+
+test("portfolio API treats audit logging as best-effort after a successful repository write", () => {
+  const worker = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /ASFIYAE_PORTFOLIO_AUDIT_WRITE_FAILED/);
+  assert.match(worker, /if \(error\.message === "github_write_409" && base && attempt < 2\) continue/);
+});
