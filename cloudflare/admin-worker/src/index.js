@@ -939,8 +939,16 @@ async function handle(request, env) {
           await queue.setPortfolioCommit(requestId, commitSha, Date.now());
           try {
             await recordSecurityEvent(env, "portfolio_transaction_committed", ip, {
-              count: projects.length, added: actual.added.length, updated: actual.changed.length,
-              removed: actual.removed.length, mediaUploaded: !!image
+              adminEmail: admin.email,
+              count: projects.length,
+              added: actual.added.length,
+              addedSlugs: actual.added,
+              updated: actual.changed.length,
+              updatedSlugs: actual.changed,
+              removed: actual.removed.length,
+              removedSlugs: actual.removed,
+              mediaUploaded: !!image,
+              mediaSlug: image ? image.slug : null
             });
           } catch (error) { console.error("ASFIYAE_PORTFOLIO_AUDIT_WRITE_FAILED", await digestHex(ip)); }
           return json({ ok: true, count: projects.length, commitSha, requestId, publication: "queued" }, 202, headers);

@@ -208,3 +208,37 @@ test("admin startup tolerates browser storage being unavailable", () => {
   assert.doesNotMatch(adminHtml, /(?:sessionStorage|localStorage)\.(?:getItem|setItem|removeItem)\(/);
   assert.match(adminHtml, /addEventListener\("submit",async e=>\{e\.preventDefault\(\)/);
 });
+
+
+test("portfolio publication audit records the responsible administrator and affected project slugs", () => {
+  const worker = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /recordSecurityEvent\(env, "portfolio_transaction_committed", ip, \{[\s\S]*?adminEmail: admin\.email,[\s\S]*?addedSlugs: actual\.added,[\s\S]*?updatedSlugs: actual\.changed,[\s\S]*?removedSlugs: actual\.removed,[\s\S]*?mediaSlug: image \? image\.slug : null/);
+});
+
+test("the established administrator login stages remain unchanged and contain no OTP step", () => {
+  const worker = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+  const login = worker.slice(worker.indexOf('if (path === "/api/login"'), worker.indexOf('if (path === "/api/session"'));
+  assert.match(login, /data\.username/);
+  assert.match(login, /data\.password/);
+  assert.match(login, /data\.email/);
+  assert.match(login, /data\.personalPassword/);
+  assert.doesNotMatch(login, /verifyLoginMfa|data\.otp|one-time-code/);
+  const crypto = readFileSync(new URL("../src/security-crypto.js", import.meta.url), "utf8");
+  assert.match(crypto, /const PASSWORD_ITERATIONS = 100000/);
+});
+
+
+test("GitHub Actions are pinned to immutable commits and malware scans block Pages deployment", () => {
+  const securityWorkflow = readFileSync(new URL("../../../.github/workflows/security.yml", import.meta.url), "utf8");
+  const pagesWorkflow = readFileSync(new URL("../../../.github/workflows/pages.yml", import.meta.url), "utf8");
+  for (const workflow of [securityWorkflow, pagesWorkflow]) {
+    const refs = [...workflow.matchAll(/^\s+uses:\s+[^@\s]+@([^\s#]+)/gm)].map(match => match[1]);
+    assert.ok(refs.length > 0);
+    assert.ok(refs.every(ref => /^[a-f0-9]{40}$/.test(ref)), "all GitHub Actions references must use full commit SHAs");
+  }
+  assert.match(pagesWorkflow, /clamscan --recursive --infected --no-summary public\/media\/portfolio/);
+  assert.match(securityWorkflow, /clamscan --recursive --infected --no-summary public\/media\/portfolio/);
+  assert.match(pagesWorkflow, /sudo freshclam/);
+  assert.match(securityWorkflow, /sudo freshclam/);
+  assert.doesNotMatch(securityWorkflow, /continue-on-error:\s*true/);
+});
