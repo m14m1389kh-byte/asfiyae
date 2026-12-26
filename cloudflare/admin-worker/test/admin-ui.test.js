@@ -8,10 +8,10 @@ const adminHtml = readFileSync(new URL("public/admin/index.html", root), "utf8")
 const cspGenerator = readFileSync(new URL("scripts/generate-csp.mjs", root), "utf8");
 
 test("all admin inline JavaScript parses without executing browser code", () => {
-  const scripts = [...adminHtml.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+  const scripts = adminHtml.split("<script>").slice(1).map((part) => part.split("</script>")[0]);
   assert.ok(scripts.length > 0, "admin inline script should exist");
   for (const [index, script] of scripts.entries()) {
-    assert.doesNotThrow(() => new Script(script[1], { filename: "public/admin/index.html#" + index }));
+    assert.doesNotThrow(() => new Script(script, { filename: "public/admin/index.html#" + index }));
   }
 });
 
