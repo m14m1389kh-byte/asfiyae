@@ -908,7 +908,7 @@ async function handle(request, env) {
         try {
           const previousState = await getPortfolioPublishState(env, slot.activeCommitSha);
           if (previousState.state === "superseded") await queue.setPortfolioCommit(slot.activeRequestId, previousState.supersededBy, Date.now());
-          else if (previousState.state === "published" || previousState.state === "failed") await queue.releasePortfolio(slot.activeRequestId);
+          else if (previousState.state === "published") await queue.releasePortfolio(slot.activeRequestId);
         } catch {}
         slot = await queue.claimPortfolio(requestId, Date.now(), queueLeaseMs);
       }
