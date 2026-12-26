@@ -20,7 +20,7 @@ function cookieToken(request) {
 export function customerCookie(token, maxAge = SESSION_SECONDS) {
   return "asfiyae_customer=" + token + "; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=" + maxAge;
 }
-export async function customerRegister(data, env) {
+export async function customerRegister(data, env, ip = 'unknown') {
   if (!env.ORDERS_DB || !env.SESSION_SECRET) throw new Error("accounts_unavailable");
   const email = cleanText(data?.email, 254).toLowerCase();
   const displayName = cleanText(data?.displayName, 80);
@@ -28,6 +28,11 @@ export async function customerRegister(data, env) {
   if (!EMAIL_RE.test(email) || email.length > 254) throw new Error("invalid_email");
   if (displayName.length < 2 || displayName.length > 80) throw new Error("invalid_name");
   if (password.length < 12 || password.length > 256) throw new Error("weak_password");
+  const attemptKey = await sha256(String(ip) + "|register|" + env.SESSION_SECRET);
+  const cutoff = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  const attempts = await env.ORDERS_DB.prepare("SELECT COUNT(*) AS total FROM customer_auth_attempts WHERE attempt_key=? AND kind='register' AND attempted_at>=?").bind(attemptKey,cutoff).first();
+  if (Number(attempts?.total || 0) >= 5) throw new Error("rate_limited");
+  await env.ORDERS_DB.prepare("INSERT INTO customer_auth_attempts(attempt_key,kind,attempted_at) VALUES(?,'register',?)").bind(attemptKey,nowIso()).run();
   const id = randomId(), now = nowIso(), hash = await passwordHash(password);
   try {
     await env.ORDERS_DB.prepare("INSERT INTO customer_users(id,email,display_name,password_hash,created_at,updated_at) VALUES(?,?,?,?,?,?)")
@@ -38,12 +43,20 @@ export async function customerRegister(data, env) {
   }
   return createCustomerSession(id, env);
 }
-export async function customerLogin(data, env) {
+export async function customerLogin(data, env, ip = 'unknown') {
   if (!env.ORDERS_DB || !env.SESSION_SECRET) throw new Error("accounts_unavailable");
   const email = cleanText(data?.email, 254).toLowerCase();
   const password = typeof data?.password === "string" ? data.password : "";
+  const attemptKey = await sha256(String(ip) + "|" + email + "|" + env.SESSION_SECRET);
+  const cutoff = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  const attempts = await env.ORDERS_DB.prepare("SELECT COUNT(*) AS total FROM customer_auth_attempts WHERE attempt_key=? AND kind='login' AND attempted_at>=?").bind(attemptKey,cutoff).first();
+  if (Number(attempts?.total || 0) >= 8) throw new Error("rate_limited");
   const user = await env.ORDERS_DB.prepare("SELECT id,email,display_name,password_hash,status FROM customer_users WHERE email = ? COLLATE NOCASE").bind(email).first();
-  if (!user || user.status !== "active" || !await verifyPasswordHash(password, user.password_hash)) throw new Error("invalid_credentials");
+  if (!user || user.status !== "active" || !await verifyPasswordHash(password, user.password_hash)) {
+    await env.ORDERS_DB.prepare("INSERT INTO customer_auth_attempts(attempt_key,kind,attempted_at) VALUES(?,'login',?)").bind(attemptKey,nowIso()).run();
+    throw new Error("invalid_credentials");
+  }
+  await env.ORDERS_DB.prepare("DELETE FROM customer_auth_attempts WHERE attempt_key=? AND kind='login'").bind(attemptKey).run();
   return createCustomerSession(user.id, env);
 }
 async function createCustomerSession(userId, env) {
