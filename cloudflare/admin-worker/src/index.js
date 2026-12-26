@@ -111,6 +111,10 @@ export class SecurityGuard extends DurableObject {
     this.ctx.storage.sql.exec("DELETE FROM portfolio_queue WHERE commit_sha = ?", commitSha);
     return true;
   }
+  async replacePortfolioCommit(oldSha, newSha, now) {
+    this.ctx.storage.sql.exec("UPDATE portfolio_queue SET commit_sha = ?, lease_until = ? WHERE commit_sha = ?", newSha, now + 60 * 60 * 1000, oldSha);
+    return true;
+  }
   async getBlock(ipHash) {
     return this.ctx.storage.sql.exec("SELECT ip_hash, ip, reason, blocked_at AS blockedAt, blocked_until AS blockedUntil FROM blocks WHERE ip_hash = ? AND blocked_until > ?", ipHash, Date.now()).toArray()[0] || null;
   }
@@ -849,8 +853,10 @@ async function handle(request, env) {
       try {
         const state = await getPortfolioPublishState(env, sha);
         const queue = adminGuard(env);
-        if (state.state === "superseded" && requestId) await queue.setPortfolioCommit(requestId, state.supersededBy, Date.now());
-        else if (state.state === "published" || state.state === "failed") {
+        if (state.state === "superseded") {
+          if (requestId) await queue.setPortfolioCommit(requestId, state.supersededBy, Date.now());
+          else await queue.replacePortfolioCommit(sha, state.supersededBy, Date.now());
+        } else if (state.state === "published") {
           if (requestId) await queue.releasePortfolio(requestId);
           else await queue.releasePortfolioByCommit(sha);
         } else if (requestId) await queue.touchPortfolio(requestId, Date.now(), 60 * 60 * 1000);
@@ -892,7 +898,7 @@ async function handle(request, env) {
       if (image && !desiredInput.some(project => String(project.slug || project.id || "").toLowerCase() === image.slug && project.cover === image.path)) {
         return json({ error: "image_project_mismatch" }, 400, headers);
       }
-      const requestId = String(data.requestId || "");
+      const requestId = String(data.requestId || crypto.randomUUID());
       if (!/^[0-9a-f-]{36}$/i.test(requestId)) return json({ error: "invalid_request_id" }, 400, headers);
       const queue = adminGuard(env);
       const queueLeaseMs = 60 * 60 * 1000;
