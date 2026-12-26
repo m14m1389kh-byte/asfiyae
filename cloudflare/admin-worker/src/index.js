@@ -99,10 +99,6 @@ export class SecurityGuard extends DurableObject {
     this.ctx.storage.sql.exec("UPDATE portfolio_queue SET commit_sha = ?, lease_until = ? WHERE request_id = ? AND status = 'active'", commitSha, now + 60 * 60 * 1000, requestId);
     return true;
   }
-  async touchPortfolio(requestId, now, leaseMs) {
-    this.ctx.storage.sql.exec("UPDATE portfolio_queue SET lease_until = ? WHERE request_id = ? AND commit_sha IS NULL", now + leaseMs, requestId);
-    return true;
-  }
   async releasePortfolio(requestId) {
     this.ctx.storage.sql.exec("DELETE FROM portfolio_queue WHERE request_id = ?", requestId);
     return true;
@@ -847,9 +843,7 @@ async function handle(request, env) {
     if (path === "/api/publish-status" && request.method === "GET") {
       if (!permitted("content:read")) return json({ error: "forbidden" }, 403, headers);
       const sha = url.searchParams.get("sha") || "";
-      const requestId = url.searchParams.get("requestId") || "";
       if (!/^[a-f0-9]{40}$/.test(sha)) return json({ error: "invalid_commit_sha" }, 400, headers);
-      if (requestId && !/^[0-9a-f-]{36}$/i.test(requestId)) return json({ error: "invalid_request_id" }, 400, headers);
       try {
         const state = await getPortfolioPublishState(env, sha);
         const queue = adminGuard(env);
@@ -857,7 +851,7 @@ async function handle(request, env) {
           await queue.replacePortfolioCommit(sha, state.supersededBy, Date.now());
         } else if (state.state === "published") {
           await queue.releasePortfolioByCommit(sha);
-        } else if (requestId) await queue.touchPortfolio(requestId, Date.now(), 60 * 60 * 1000);
+        }
         return json(state, 200, headers);
       } catch (error) {
         console.error("ASFIYAE_PUBLISH_STATUS_FAILED", String(error.message || "unknown"));
