@@ -147,8 +147,8 @@ test("portfolio detail pages fall back to a non-empty title when one locale is b
 });
 
 test("portfolio creation remains add-only and refreshes after a conflict", () => {
-  assert.match(adminHtml, /const p=\\{id:slug,slug,category:categoryValue/);
-  assert.match(adminHtml, /if\\(err\\.message==="project_conflict"\\)await load\\(\\)/);
+  assert.ok(adminHtml.includes("const p={id:slug,slug,category:categoryValue"));
+  assert.ok(adminHtml.includes('if(err.message==="project_conflict")await load()'));
   assert.doesNotMatch(adminHtml, /data-edit|editPortfolio|editingProject/);
 });
 
