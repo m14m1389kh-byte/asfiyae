@@ -120,6 +120,25 @@ test("portfolio cards use a non-empty localized title for image alt text", () =>
   assert.match(portfolio, /alt=\{w\.title\}/);
 });
 
+test("homepage rotating gallery refreshes every changed project and image", () => {
+  const gallery = readFileSync(new URL("src/components/LabGallery.astro", root), "utf8");
+  const controller = readFileSync(new URL("src/scripts/lab.ts", root), "utf8");
+  const verifier = readFileSync(new URL("scripts/verify-pages-portfolio.mjs", root), "utf8");
+  assert.match(gallery, /createHash\(['"]sha256['"]\)/);
+  assert.match(gallery, /galleryHash\.update\(readFileSync\(coverPath\)\)/);
+  assert.match(gallery, /image: \x60\$\{asset\(p\.cover\)\}\?v=\$\{galleryVersion\}\x60/);
+  assert.match(gallery, /data-version=\{galleryVersion\}/);
+  assert.match(gallery, /p\.isSample !== true/);
+  assert.match(gallery, /p\.sample !== true/);
+  assert.match(controller, /section\.dataset\.version/);
+  assert.match(controller, /galleryRandom\(\)/);
+  assert.match(controller, /undefined, \(\) => ready\(placeholder\(item, i\)\)/);
+  assert.match(verifier, /class="lab-data"/);
+  assert.match(verifier, /rotating gallery is missing project IDs/);
+  assert.match(verifier, /searchParams\.get\("v"\)/);
+  assert.match(verifier, /versioned rotating gallery image unavailable/);
+});
+
 test("portfolio detail pages fall back to a non-empty title when one locale is blank", () => {
   const seo = readFileSync(new URL("src/utils/seo.ts", root), "utf8");
   assert.match(seo, /p\.title\?\.\[lang\] \|\| p\.title\?\.fa \|\| p\.title\?\.en \|\| p\.slug/);
