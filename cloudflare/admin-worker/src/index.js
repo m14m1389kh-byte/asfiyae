@@ -809,7 +809,11 @@ async function handle(request, env) {
         if (!actualChanges.added.length && !actualChanges.removed.length && !actualChanges.changed.length) return json({ ok: true, count: projects.length }, 200, headers);
         try {
           await writeFile(env, "data/projects.json", btoa(unescape(encodeURIComponent(JSON.stringify(projects, null, 2) + "\n"))), "Update portfolio projects from admin", current.sha);
-          await recordSecurityEvent(env, "portfolio_projects_updated", ip, { count: projects.length });
+          try {
+            await recordSecurityEvent(env, "portfolio_projects_updated", ip, { count: projects.length });
+          } catch (error) {
+            console.error("ASFIYAE_PORTFOLIO_AUDIT_WRITE_FAILED", await digestHex(ip));
+          }
           return json({ ok: true, count: projects.length }, 200, headers);
         } catch (error) {
           if (error.message === "github_write_409" && base && attempt < 2) continue;
