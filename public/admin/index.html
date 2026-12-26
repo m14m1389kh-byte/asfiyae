@@ -94,12 +94,12 @@ async function submitPortfolioTransaction(payload){
     }
   }
 }
-async function monitorPublication(commitSha,requestId){
+async function monitorPublication(commitSha){
   let activeSha=commitSha;
   while(true){
     await new Promise(resolve=>setTimeout(resolve,5000));
     try{
-      const state=await request("/api/publish-status?sha="+encodeURIComponent(activeSha)+"&requestId="+encodeURIComponent(requestId));
+      const state=await request("/api/publish-status?sha="+encodeURIComponent(activeSha));
       if(state.state==="published"){
         msg($("appMessage"),"نمونه‌کار با موفقیت روی سایت منتشر شد.","ok");
         return;
@@ -150,7 +150,7 @@ async function remove(i){
     const next=projects.filter((_,n)=>n!==i);
     const result=await submitPortfolioTransaction({projects:next,baseProjects:projects});
     projects=next;setView(activeView);
-    if(result.commitSha){msg($("appMessage"),"حذف نمونه‌کار در یک Commit ثبت شد؛ در انتظار انتشار سایت…");void monitorPublication(result.commitSha,result.requestId)}
+    if(result.commitSha){msg($("appMessage"),"حذف نمونه‌کار در یک Commit ثبت شد؛ در انتظار انتشار سایت…");void monitorPublication(result.commitSha)}
   }catch(e){if(e.message==="project_conflict")await load();alert("حذف انجام نشد: "+friendlyError(e.message))}
 }
 function validAparat(value){try{const u=new URL(value);return u.protocol==="https:"&&(u.hostname==="aparat.com"||u.hostname.endsWith(".aparat.com"))&&(/^\/v\/[A-Za-z0-9]+(?:\/.*)?$/.test(u.pathname)||/^\/video\/video\/embed\/videohash\/[A-Za-z0-9]+(?:\/.*)?$/.test(u.pathname))}catch{return false}}
@@ -195,7 +195,7 @@ $("projectForm").addEventListener("submit",async e=>{
     $("videoCount").textContent=projects.filter(x=>x.category!=="poster").length.toLocaleString("fa-IR");
     $("posterCount").textContent=projects.filter(x=>x.category==="poster").length.toLocaleString("fa-IR");
     render();$("editor").classList.add("hidden");reset();
-    if(result.commitSha){msg($("appMessage"),"اطلاعات و فایل کاور در یک Commit ثبت شد؛ در انتظار تأیید انتشار سایت…");void monitorPublication(result.commitSha,result.requestId)}
+    if(result.commitSha){msg($("appMessage"),"اطلاعات و فایل کاور در یک Commit ثبت شد؛ در انتظار تأیید انتشار سایت…");void monitorPublication(result.commitSha)}
     else msg($("appMessage"),"اطلاعات نمونه‌کار از قبل به‌روز بود.","ok");
   }catch(err){
     if(err.message==="project_conflict")await load();
