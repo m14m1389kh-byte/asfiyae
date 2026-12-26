@@ -119,8 +119,18 @@ test("portfolio edit preserves existing metadata when rebuilding the editable fi
   assert.match(adminHtml, /if\(err\.message==="project_conflict"\)await load\(\)/);
 });
 
-test("portfolio API treats audit logging as best-effort after a successful repository write", () => {
+test("portfolio mutations use one atomic Git commit and expose real Pages deployment status", () => {
   const worker = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /api\/portfolio\/transaction/);
+  assert.match(worker, /api\/publish-status/);
+  assert.match(worker, /createPortfolioCommit\(\{ owner: env\.GITHUB_OWNER, repo: env\.GITHUB_REPO/);
+  assert.match(worker, /github_ref_conflict/);
+  assert.match(worker, /actions\/workflows\/pages.yml\/runs/);
   assert.match(worker, /ASFIYAE_PORTFOLIO_AUDIT_WRITE_FAILED/);
-  assert.match(worker, /if \(error\.message === "github_write_409" && base && attempt < 2\) continue/);
+  assert.match(worker, /atomic_transaction_required/);
+  assert.match(adminHtml, /api\/portfolio\/transaction/);
+  assert.match(adminHtml, /monitorPublication\(result.commitSha\)/);
+  assert.doesNotMatch(adminHtml, /api\/upload/);
+  assert.doesNotMatch(adminHtml, /api\/projects.*method:"PUT"/);
+  assert.doesNotMatch(adminHtml, /api\/media\?path=/);
 });

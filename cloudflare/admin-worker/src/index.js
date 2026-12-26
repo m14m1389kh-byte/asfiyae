@@ -2,6 +2,8 @@ import { DurableObject } from "cloudflare:workers";
 import { base32Encode, passwordHash, verifyPasswordHash, verifyTotp } from "./security-crypto.js";
 import { BLOCK_DURATION_MS, getBlockUntil, getDurationUntil, isBlockActive, isPermanentBlock } from "./security-policy.js";
 import { applyProjectChanges, cleanProjects, getProjectChanges } from "./project-policy.js";
+import { makePortfolioCommitFiles, validatePortfolioImage } from "./portfolio-transaction.js";
+import { createPortfolioCommit } from "./github-git.js";
 
 const API = "https://api.github.com";
 const COOKIE = "asfiyae_admin";
@@ -443,11 +445,11 @@ function equal(a, b) {
 function githubHeaders(env) {
   return { "authorization": "Bearer " + env.GITHUB_TOKEN, "accept": "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "asfiyae-admin" };
 }
-function repoPath(env, path) {
-  return API + "/repos/" + env.GITHUB_OWNER + "/" + env.GITHUB_REPO + "/contents/" + path.split("/").map(encodeURIComponent).join("/") + "?ref=" + encodeURIComponent(env.GITHUB_BRANCH || "main");
+function repoPath(env, path, ref) {
+  return API + "/repos/" + env.GITHUB_OWNER + "/" + env.GITHUB_REPO + "/contents/" + path.split("/").map(encodeURIComponent).join("/") + "?ref=" + encodeURIComponent(ref || env.GITHUB_BRANCH || "main");
 }
-async function readProjects(env) {
-  const r = await fetch(repoPath(env, "data/projects.json"), { headers: githubHeaders(env) });
+async function readProjects(env, ref) {
+  const r = await fetch(repoPath(env, "data/projects.json", ref), { headers: githubHeaders(env) });
   if (!r.ok) throw new Error("github_read_" + r.status);
   const item = await r.json();
   const raw = atob((item.content || "").replace(/\n/g, ""));
@@ -461,6 +463,20 @@ async function writeFile(env, path, content, message, sha) {
   const r = await fetch(url, { method: "PUT", headers: Object.assign(githubHeaders(env), { "content-type": "application/json" }), body: JSON.stringify(body) });
   if (!r.ok) throw new Error("github_write_" + r.status);
   return r.json();
+}
+async function githubApi(env, path, options = {}) {
+  const response = await fetch(API + path, {
+    ...options,
+    headers: Object.assign(githubHeaders(env), options.body ? { "content-type": "application/json" } : {}, options.headers || {})
+  });
+  let data = {};
+  try { data = await response.json(); } catch {}
+  if (!response.ok) {
+    const error = new Error("github_api_" + response.status);
+    error.status = response.status;
+    throw error;
+  }
+  return data;
 }
 async function handle(request, env) {
   const url = new URL(request.url);
@@ -777,100 +793,106 @@ async function handle(request, env) {
       }));
       return json(items.filter(Boolean).sort((a,b) => b.at.localeCompare(a.at)), 200, headers);
     }
-    if (path === "/api/projects" && request.method === "GET") {
+    if (path === "/api/publish-status" && request.method === "GET") {
       if (!permitted("content:read")) return json({ error: "forbidden" }, 403, headers);
-      const data = await readProjects(env);
-      return json(data.projects, 200, headers);
+      const sha = url.searchParams.get("sha") || "";
+      if (!/^[a-f0-9]{40}$/.test(sha)) return json({ error: "invalid_commit_sha" }, 400, headers);
+      try {
+        const ownerRepo = "/repos/" + env.GITHUB_OWNER + "/" + env.GITHUB_REPO;
+        const head = await githubApi(env, ownerRepo + "/git/ref/heads/" + encodeURIComponent(env.GITHUB_BRANCH || "main"));
+        if (head.object.sha !== sha) return json({ state: "superseded", commitSha: sha, supersededBy: head.object.sha }, 200, headers);
+        const workflow = await githubApi(env, ownerRepo + "/actions/workflows/pages.yml/runs?head_sha=" + sha + "&per_page=5");
+        const runs = Array.isArray(workflow.workflow_runs) ? workflow.workflow_runs : [];
+        const run = runs.find(item => item.head_sha === sha);
+        if (!run) return json({ state: "queued", commitSha: sha }, 200, headers);
+        if (run.status !== "completed") return json({ state: "publishing", commitSha: sha, runUrl: run.html_url }, 200, headers);
+        if (run.conclusion === "success") return json({ state: "published", commitSha: sha, runUrl: run.html_url }, 200, headers);
+        return json({ state: "failed", commitSha: sha, conclusion: run.conclusion || "unknown", runUrl: run.html_url }, 200, headers);
+      } catch (error) {
+        console.error("ASFIYAE_PUBLISH_STATUS_FAILED", String(error.message || "unknown"));
+        return json({ error: "publish_status_unavailable" }, 502, headers);
+      }
     }
-    if (path === "/api/projects" && request.method === "PUT") {
-      const bounded = await boundedRequest(request, 256 * 1024);
+    if (path === "/api/portfolio/transaction" && request.method === "POST") {
+      const bounded = await boundedRequest(request, 12 * 1024 * 1024);
       if (!bounded) return json({ error: "request_too_large" }, 413, headers);
       request = bounded;
       if (!hasJsonContentType(request)) return json({ error: "unsupported_media_type" }, 415, headers);
-      const data = await request.json();
-      const desired = cleanProjects(data.projects);
+      let data;
+      try { data = await request.json(); } catch { return json({ error: "invalid_request" }, 400, headers); }
+      if (!data || !Array.isArray(data.projects)) return json({ error: "invalid_projects" }, 400, headers);
       const base = Array.isArray(data.baseProjects) ? cleanProjects(data.baseProjects) : null;
-      const intended = base ? getProjectChanges(base, desired) : null;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const current = await readProjects(env);
+      if (!base) return json({ error: "project_baseline_required" }, 400, headers);
+      const imageInput = data.image || null;
+      let image = null;
+      if (imageInput) {
+        if (!permitted("media:upload")) return json({ error: "forbidden" }, 403, headers);
+        if (typeof imageInput.base64 !== "string" || imageInput.base64.length > 11 * 1024 * 1024 ||
+            !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(imageInput.base64)) {
+          return json({ error: "invalid_image_upload" }, 400, headers);
+        }
+        const raw = atob(imageInput.base64);
+        const bytes = Uint8Array.from(raw, char => char.charCodeAt(0));
+        const imageSlug = String(imageInput.slug || "").toLowerCase();
+        const meta = validatePortfolioImage({ slug: imageSlug, mime: imageInput.mime, bytes });
+        image = { ...meta, slug: imageSlug, bytes };
+      }
+      const desiredInput = data.projects;
+      const intended = getProjectChanges(base, cleanProjects(desiredInput));
+      if ((intended.added.length && !permitted("content:create")) ||
+          (intended.removed.length && !permitted("content:delete")) ||
+          (intended.changed.length && !permitted("content:update"))) return json({ error: "forbidden" }, 403, headers);
+      if (image && !desiredInput.some(project => String(project.slug || project.id || "").toLowerCase() === image.slug && project.cover === image.path)) {
+        return json({ error: "image_project_mismatch" }, 400, headers);
+      }
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const head = await githubApi(env, "/repos/" + env.GITHUB_OWNER + "/" + env.GITHUB_REPO + "/git/ref/heads/" + encodeURIComponent(env.GITHUB_BRANCH || "main"));
+        const parentSha = head.object.sha;
+        const current = await readProjects(env, parentSha);
         let projects;
-        let changes;
         try {
-          projects = base
-            ? applyProjectChanges(current.projects, base, cleanProjects(data.projects, current.projects))
-            : cleanProjects(data.projects, current.projects);
-          changes = intended || getProjectChanges(cleanProjects(current.projects, current.projects), projects);
+          projects = applyProjectChanges(current.projects, base, cleanProjects(desiredInput, current.projects));
         } catch (error) {
           if (error.message === "project_conflict") return json({ error: "project_conflict" }, 409, headers);
           throw error;
         }
-        const actualChanges = getProjectChanges(cleanProjects(current.projects, current.projects), projects);
-        if ((changes.added.length && !permitted("content:create")) || (changes.removed.length && !permitted("content:delete")) || (changes.changed.length && !permitted("content:update"))) return json({ error: "forbidden" }, 403, headers);
-        if (!actualChanges.added.length && !actualChanges.removed.length && !actualChanges.changed.length) return json({ ok: true, count: projects.length }, 200, headers);
+        const actual = getProjectChanges(cleanProjects(current.projects, current.projects), projects);
+        if ((actual.added.length && !permitted("content:create")) ||
+            (actual.removed.length && !permitted("content:delete")) ||
+            (actual.changed.length && !permitted("content:update"))) return json({ error: "forbidden" }, 403, headers);
+        if (image && !projects.some(project => project.slug === image.slug && project.cover === image.path)) {
+          return json({ error: "image_project_mismatch" }, 400, headers);
+        }
+        const canDeleteMedia = permitted("media:delete");
+        const files = makePortfolioCommitFiles(projects, image, canDeleteMedia ? current.projects : projects);
+        if (!actual.added.length && !actual.removed.length && !actual.changed.length && !image && ![...files.values()].some(value => value === null)) {
+          return json({ ok: true, unchanged: true, count: projects.length }, 200, headers);
+        }
         try {
-          await writeFile(env, "data/projects.json", btoa(unescape(encodeURIComponent(JSON.stringify(projects, null, 2) + "\n"))), "Update portfolio projects from admin", current.sha);
+          const commitSha = await createPortfolioCommit({ owner: env.GITHUB_OWNER, repo: env.GITHUB_REPO, branch: env.GITHUB_BRANCH || "main", token: env.GITHUB_TOKEN, parentSha, message: "Publish portfolio changes", files });
           try {
-            await recordSecurityEvent(env, "portfolio_projects_updated", ip, { count: projects.length });
-          } catch (error) {
-            console.error("ASFIYAE_PORTFOLIO_AUDIT_WRITE_FAILED", await digestHex(ip));
-          }
-          return json({ ok: true, count: projects.length }, 200, headers);
+            await recordSecurityEvent(env, "portfolio_transaction_committed", ip, {
+              count: projects.length, added: actual.added.length, updated: actual.changed.length,
+              removed: actual.removed.length, mediaUploaded: !!image
+            });
+          } catch (error) { console.error("ASFIYAE_PORTFOLIO_AUDIT_WRITE_FAILED", await digestHex(ip)); }
+          return json({ ok: true, count: projects.length, commitSha, publication: "queued" }, 202, headers);
         } catch (error) {
-          if (error.message === "github_write_409" && base && attempt < 2) continue;
-          if (error.message === "github_write_409") return json({ error: "project_conflict" }, 409, headers);
+          if (error.message === "github_ref_conflict" && attempt < 3) continue;
+          if (error.message === "github_ref_conflict") return json({ error: "project_conflict" }, 409, headers);
           throw error;
         }
       }
       return json({ error: "project_conflict" }, 409, headers);
     }
-    if (path === "/api/upload" && request.method === "POST") {
-      if (!permitted("media:upload")) return json({ error: "forbidden" }, 403, headers);
-      const bounded = await boundedRequest(request, MAX_IMAGE_BYTES + 64 * 1024);
-      if (!bounded) return json({ error: "request_too_large" }, 413, headers);
-      request = bounded;
-      if (!/^multipart\/form-data(?:\s*;|$)/i.test(request.headers.get("content-type") || "")) return json({ error: "unsupported_media_type" }, 415, headers);
-      const form = await request.formData();
-      const file = form.get("file");
-      const slug = String(form.get("slug") || "").toLowerCase();
-      if (!(file instanceof File) || !IMAGE_TYPES[file.type] || file.size < 16 || file.size > MAX_IMAGE_BYTES || !/^[a-z0-9][a-z0-9-]{1,63}$/.test(slug)) return json({ error: "invalid_image_upload" }, 400, headers);
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const ascii = (start, end) => String.fromCharCode(...bytes.slice(start, end));
-      const valid = file.type === "image/jpeg" ? bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
-        : file.type === "image/png" ? ascii(0, 8) === String.fromCharCode(137, 80, 78, 71, 13, 10, 26, 10)
-        : file.type === "image/webp" ? ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP"
-        : file.type === "image/gif" ? ["GIF87a", "GIF89a"].includes(ascii(0, 6))
-        : file.type === "image/avif" ? ascii(4, 8) === "ftyp" && ["avif", "avis"].includes(ascii(8, 12))
-        : false;
-      if (!valid) return json({ error: "invalid_image_file" }, 400, headers);
-      let binary = "";
-      for (let i=0;i<bytes.length;i+=0x8000) binary += String.fromCharCode(...bytes.subarray(i, i+0x8000));
-      const content = btoa(binary);
-      const extension = IMAGE_TYPES[file.type];
-      const pathName = "public/media/portfolio/" + slug + "." + extension;
-      let sha;
-      const check = await fetch(repoPath(env, pathName), { headers: githubHeaders(env) });
-      if (check.ok) sha = (await check.json()).sha;
-      else if (check.status !== 404) throw new Error("github_read_" + check.status);
-      await writeFile(env, pathName, content, "Upload portfolio image " + slug, sha);
-      await recordSecurityEvent(env, "portfolio_media_uploaded", ip, { path: "media/portfolio/" + slug + "." + extension, bytes: file.size, mime: file.type });
-      return json({ path: "media/portfolio/" + slug + "." + extension }, 200, headers);
+    if (path === "/api/projects" && request.method === "GET") {
+      if (!permitted("content:read")) return json({ error: "forbidden" }, 403, headers);
+      const data = await readProjects(env);
+      return json(data.projects, 200, headers);
     }
-    if (path === "/api/media" && request.method === "DELETE") {
-      if (!permitted("media:delete")) return json({ error: "forbidden" }, 403, headers);
-      const mediaPath = url.searchParams.get("path") || "";
-      if (!/^media\/portfolio\/[a-z0-9-]+\.(?:jpg|jpeg|png|webp|gif|avif)$/.test(mediaPath)) return json({ error: "invalid_media_path" }, 400, headers);
-      const check = await fetch(repoPath(env, "public/" + mediaPath), { headers: githubHeaders(env) });
-      if (check.status === 404) return json({ ok: true }, 200, headers);
-      if (!check.ok) throw new Error("github_read_" + check.status);
-      const item = await check.json();
-      const del = await fetch(API + "/repos/" + env.GITHUB_OWNER + "/" + env.GITHUB_REPO + "/contents/" + ("public/" + mediaPath).split("/").map(encodeURIComponent).join("/"), {
-        method: "DELETE", headers: Object.assign(githubHeaders(env), { "content-type": "application/json" }),
-        body: JSON.stringify({ message: "Delete portfolio image", sha: item.sha, branch: env.GITHUB_BRANCH || "main" })
-      });
-      if (!del.ok) throw new Error("github_delete_" + del.status);
-      await recordSecurityEvent(env, "portfolio_media_deleted", ip, { path: mediaPath });
-      return json({ ok: true }, 200, headers);
-    }
+    if (path === "/api/projects" && request.method === "PUT") return json({ error: "atomic_transaction_required" }, 410, headers);
+    if (path === "/api/upload" && request.method === "POST") return json({ error: "atomic_transaction_required" }, 410, headers);
+    if (path === "/api/media" && request.method === "DELETE") return json({ error: "atomic_transaction_required" }, 410, headers);
     return json({ error: "not_found" }, 404, headers);
   } catch (e) {
     const message = String(e && e.message || "");
