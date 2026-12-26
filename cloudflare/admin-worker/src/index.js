@@ -830,7 +830,10 @@ async function handle(request, env) {
       const sha = url.searchParams.get("sha") || "";
       if (!/^[a-f0-9]{40}$/.test(sha)) return json({ error: "invalid_commit_sha" }, 400, headers);
       try {
-        const workflow = await githubApi(env, "/repos/" + env.GITHUB_OWNER + "/" + env.GITHUB_REPO + "/actions/workflows/pages.yml/runs?head_sha=" + sha + "&per_page=5");
+        const ownerRepo = "/repos/" + env.GITHUB_OWNER + "/" + env.GITHUB_REPO;
+        const head = await githubApi(env, ownerRepo + "/git/ref/heads/" + encodeURIComponent(env.GITHUB_BRANCH || "main"));
+        if (head.object.sha !== sha) return json({ state: "superseded", commitSha: sha, supersededBy: head.object.sha }, 200, headers);
+        const workflow = await githubApi(env, ownerRepo + "/actions/workflows/pages.yml/runs?head_sha=" + sha + "&per_page=5");
         const runs = Array.isArray(workflow.workflow_runs) ? workflow.workflow_runs : [];
         const run = runs.find(item => item.head_sha === sha);
         if (!run) return json({ state: "queued", commitSha: sha }, 200, headers);
