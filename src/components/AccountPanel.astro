@@ -29,10 +29,10 @@ const fa = lang === 'fa';
           <div><strong data-user-name></strong><small data-user-email></small></div>
         </div>
         <nav class="account-nav" aria-label={fa ? 'بخش‌های حساب' : 'Account sections'}>
-          <button type="button" data-account-view="overview" class="is-active"><Icon name="layout-dashboard"/>{fa ? 'نمای کلی' : 'Overview'}</button>
-          <button type="button" data-account-view="orders"><Icon name="clipboard-list"/>{fa ? 'سفارش‌های من' : 'My orders'}<span data-order-count></span></button>
+          <button type="button" data-account-view="overview" class="is-active"><Icon name="dashboard"/>{fa ? 'نمای کلی' : 'Overview'}</button>
+          <button type="button" data-account-view="orders"><Icon name="orders"/>{fa ? 'سفارش‌های من' : 'My orders'}<span data-order-count></span></button>
           <button type="button" data-account-view="favorites"><Icon name="heart"/>{fa ? 'علاقه‌مندی‌ها' : 'Favorites'}</button>
-          <button type="button" data-account-view="support"><Icon name="messages-square"/>{fa ? 'پشتیبانی' : 'Support'}<span data-support-count></span></button>
+          <button type="button" data-account-view="support"><Icon name="messages"/>{fa ? 'پشتیبانی' : 'Support'}<span data-support-count></span></button>
         </nav>
         <div class="account-view" data-view="overview">
           <h3>{fa ? 'خلاصه حساب' : 'Account overview'}</h3>
@@ -47,7 +47,7 @@ const fa = lang === 'fa';
           <div data-threads-list class="account-list"></div>
           <section data-chat hidden class="account-chat"><button type="button" class="account-back" data-chat-back>← {fa ? 'بازگشت به گفت‌وگوها' : 'Back to conversations'}</button><h4 data-chat-title></h4><div data-chat-messages class="account-chat-messages"></div><form data-chat-form class="account-form"><label><span>{fa ? 'پاسخ شما' : 'Your reply'}</span><textarea name="body" rows="2" maxlength="4000" required></textarea></label><button class="btn primary" type="submit">{fa ? 'ارسال پیام' : 'Send message'}</button></form></section>
         </div>
-        <footer class="account-panel-foot"><button type="button" data-account-logout><Icon name="log-out"/>{fa ? 'خروج از حساب' : 'Sign out'}</button></footer>
+        <footer class="account-panel-foot"><button type="button" data-account-logout><Icon name="logout"/>{fa ? 'خروج از حساب' : 'Sign out'}</button></footer>
       </section>
     </div>
   </div>
