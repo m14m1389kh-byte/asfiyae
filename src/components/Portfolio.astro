@@ -6,7 +6,7 @@ import { asset, ui, url, type Lang } from '../utils/i18n';
 const { lang, mode } = Astro.props as { lang: Lang; mode: 'home' | 'works' | 'favorites' };
 const fa = lang === 'fa';
 const t = ui[lang];
-const pick = (v: any) => v?.[lang] ?? v ?? '';
+const pick = (v: any) => v?.[lang] || v?.fa || v?.en || v || '';
 // سقف نمایش هر دسته در صفحه اصلی
 const LIMIT: Record<string, number> = { vertical: 4, horizontal: 3, poster: 6 };
 
