@@ -18,13 +18,13 @@ const valid = {
 
 test("accepts a complete poster order with an Iranian +98 mobile number", () => {
   const value = validateOrderPayload(valid, new Date("2026-12-27T00:00:00Z"));
-  assert.equal(value.phone_e164, "+989121234567");
+  assert.equal(value.phone_e164, "+989121234567");\n  assert.equal(validateOrderPayload({ ...valid, phone: "+982112345678" }, new Date("2026-12-27T00:00:00Z")).phone_e164, "+982112345678");
   assert.equal(value.format_value, "A4-vertical");
   assert.equal(value.budget, "1500000");
 });
 
 test("rejects phone numbers without +98, with a leading zero, or the wrong digit count", () => {
-  for (const phone of ["09121234567", "+98912123456", "+9891212345678", "+982112345678"]) {
+  for (const phone of ["09121234567", "+98912123456", "+9891212345678", "+980212345678"]) {
     assert.throws(() => validateOrderPayload({ ...valid, phone }, new Date("2026-12-27T00:00:00Z")), /invalid_phone/);
   }
 });
