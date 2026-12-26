@@ -114,6 +114,17 @@ test("portfolio edits and deletes submit a baseline for conflict-safe updates", 
   assert.match(adminHtml, /project_conflict/);
 });
 
+test("portfolio cards use a non-empty localized title for image alt text", () => {
+  const portfolio = readFileSync(new URL("src/components/Portfolio.astro", root), "utf8");
+  assert.match(portfolio, /const pick = \(v: any\) => v\?\.\[lang\] \|\| v\?\.fa \|\| v\?\.en \|\| v \|\| ''/);
+  assert.match(portfolio, /alt=\{w\.title\}/);
+});
+
+test("portfolio detail pages fall back to a non-empty title when one locale is blank", () => {
+  const seo = readFileSync(new URL("src/utils/seo.ts", root), "utf8");
+  assert.match(seo, /p\.title\?\.\[lang\] \|\| p\.title\?\.fa \|\| p\.title\?\.en \|\| p\.slug/);
+});
+
 test("portfolio edit preserves existing metadata when rebuilding the editable fields", () => {
   assert.match(adminHtml, /const p=\{\.\.\.\(old\|\|\{\}\),id:slug,slug,category:categoryValue/);
   assert.match(adminHtml, /if\(err\.message==="project_conflict"\)await load\(\)/);
@@ -130,6 +141,19 @@ test("portfolio mutations use one atomic Git commit and expose real Pages deploy
   assert.match(worker, /atomic_transaction_required/);
   assert.match(adminHtml, /api\/portfolio\/transaction/);
   assert.match(adminHtml, /monitorPublication\(result.commitSha\)/);
+  assert.match(adminHtml, /function submitPortfolioTransaction\(payload\)/);
+  assert.match(adminHtml, /portfolio_queued/);
+  assert.match(worker, /CREATE TABLE IF NOT EXISTS portfolio_queue/);
+  assert.match(worker, /claimPortfolio\(requestId/);
+  assert.match(worker, /releasePortfolio\(requestId\)/);
+  assert.match(worker, /releasePortfolioByCommit\(sha\)/);
+  assert.match(worker, /replacePortfolioCommit\(sha, state\.supersededBy/);
+  assert.doesNotMatch(worker, /touchPortfolio/, "read-only status polling must not mutate queued requests");
+  assert.match(worker, /getPortfolioPublishState\(env, sha\)/);
+  assert.match(worker, /else if \(state\.state === "published"\)/);
+  assert.doesNotMatch(worker, /state\.state === "published" \|\| state\.state === "failed"/, "failed Pages runs must not release the queue");
+  assert.doesNotMatch(worker, /previousState\.state === "published" \|\| previousState\.state === "failed"/, "queued requests must not release a failed deployment");
+  assert.match(adminHtml, /while\(true\)\{[\s\S]*?state\.state==="failed"[\s\S]*?continue;/, "the owner keeps monitoring a failed deployment while the queue stays paused");
   assert.doesNotMatch(adminHtml, /api\/upload/);
   assert.doesNotMatch(adminHtml, /api\/projects.*method:"PUT"/);
   assert.doesNotMatch(adminHtml, /api\/media\?path=/);

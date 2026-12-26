@@ -62,7 +62,7 @@ export const realProjects = (projects as any[])
     const category = categories.find((c) => c.id === p.category);
     const orientation = category?.children.find((s) => s.id === p.orientation);
     const text = (lang: Lang) => {
-      const title = p.title[lang] ?? p.title;
+      const title = p.title?.[lang] || p.title?.fa || p.title?.en || p.slug;
       const description = p.description?.[lang] ?? p.description;
       const kind = [category?.title[lang], orientation?.title[lang]].filter(Boolean).join('، ');
       return { title: String(title), description: String(description || `${title} — ${kind}، ${brand(lang)}`), category: category?.title[lang] ?? '' };

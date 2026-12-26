@@ -82,10 +82,21 @@ async function imagePayload(file,slug){
   for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,offset+0x8000));
   return {slug,mime:file.type,base64:btoa(binary)};
 }
+async function submitPortfolioTransaction(payload){
+  const requestId=crypto.randomUUID();
+  const body={...payload,requestId};
+  while(true){
+    try{return await request("/api/portfolio/transaction",{method:"POST",body:JSON.stringify(body)})}
+    catch(error){
+      if(error.message!=="portfolio_queued")throw error;
+      msg($("appMessage"),"این عملیات در صف انتشار قرار دارد؛ پس از تکمیل عملیات قبلی به‌صورت خودکار اجرا می‌شود…");
+      await new Promise(resolve=>setTimeout(resolve,3000));
+    }
+  }
+}
 async function monitorPublication(commitSha){
   let activeSha=commitSha;
-  const started=Date.now();
-  while(Date.now()-started<10*60*1000){
+  while(true){
     await new Promise(resolve=>setTimeout(resolve,5000));
     try{
       const state=await request("/api/publish-status?sha="+encodeURIComponent(activeSha));
@@ -95,19 +106,19 @@ async function monitorPublication(commitSha){
       }
       if(state.state==="superseded"&&state.supersededBy){
         activeSha=state.supersededBy;
-        msg($("appMessage"),"تغییر جدیدتری ثبت شده؛ وضعیت انتشار آخرین نسخه سایت بررسی می‌شود…");
+        msg($("appMessage"),"نسخه جدیدتری از سایت ثبت شده؛ تا تأیید انتشار آن، عملیات بعدی متوقف می‌ماند…");
         continue;
       }
       if(state.state==="failed"){
-        msg($("appMessage"),"اطلاعات ذخیره شده اما انتشار سایت ناموفق بود. اجرای انتشار را بررسی کنید: "+(state.runUrl||""),"error");
-        return;
+        msg($("appMessage"),"انتشار ناموفق شد؛ صف تا موفقیت انتشار متوقف است. اجرای Pages را در GitHub Actions دوباره اجرا کنید: "+(state.runUrl||""),"error");
+        await new Promise(resolve=>setTimeout(resolve,15000));
+        continue;
       }
-      msg($("appMessage"),"نمونه‌کار ذخیره شد؛ انتشار سایت در صف یا در حال اجراست…");
+      msg($("appMessage"),"نمونه‌کار ذخیره شده؛ انتشار سایت در حال اجراست. عملیات بعدی پس از تأیید انتشار آغاز می‌شود…");
     }catch(error){
-      msg($("appMessage"),"نمونه‌کار ذخیره شد؛ در حال بررسی وضعیت انتشار سایت…");
+      msg($("appMessage"),"در حال بررسی وضعیت انتشار هستیم؛ صف تا تأیید نهایی قفل می‌ماند…");
     }
   }
-  msg($("appMessage"),"اطلاعات ثبت شده است؛ انتشار هنوز تأیید نشده. وضعیت را از Actions بررسی کنید.","error");
 }
 
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -137,7 +148,7 @@ async function remove(i){
   const p=projects[i];if(!confirm("نمونه‌کار «"+title(p)+"» حذف شود؟"))return;
   try{
     const next=projects.filter((_,n)=>n!==i);
-    const result=await request("/api/portfolio/transaction",{method:"POST",body:JSON.stringify({projects:next,baseProjects:projects})});
+    const result=await submitPortfolioTransaction({projects:next,baseProjects:projects});
     projects=next;setView(activeView);
     if(result.commitSha){msg($("appMessage"),"حذف نمونه‌کار در یک Commit ثبت شد؛ در انتظار انتشار سایت…");void monitorPublication(result.commitSha)}
   }catch(e){if(e.message==="project_conflict")await load();alert("حذف انجام نشد: "+friendlyError(e.message))}
@@ -178,7 +189,7 @@ $("projectForm").addEventListener("submit",async e=>{
     if(categoryValue!=="poster"){p.orientation=$("orientation").value;p.videoUrl=videoUrl}else{delete p.orientation;delete p.videoUrl}
     const next=editing?projects.map(x=>x.slug===editing?p:x):[...projects,p];
     const image=await imagePayload(file,slug);
-    const result=await request("/api/portfolio/transaction",{method:"POST",body:JSON.stringify({projects:next,baseProjects:projects,image})});
+    const result=await submitPortfolioTransaction({projects:next,baseProjects:projects,image});
     projects=next;
     $("totalCount").textContent=projects.length.toLocaleString("fa-IR");
     $("videoCount").textContent=projects.filter(x=>x.category!=="poster").length.toLocaleString("fa-IR");
