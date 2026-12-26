@@ -2,8 +2,8 @@ function isAparatVideoUrl(value) {
   try {
     const url = new URL(String(value || ""));
     if (url.protocol !== "https:" || !(url.hostname === "aparat.com" || url.hostname.endsWith(".aparat.com"))) return false;
-    return /^\\/v\\/[A-Za-z0-9]+(?:\\/.*)?$/.test(url.pathname) ||
-      /^\\/video\\/video\\/embed\\/videohash\\/[A-Za-z0-9]+(?:\\/.*)?$/.test(url.pathname);
+    return /^\/v\/[A-Za-z0-9]+(?:\/.*)?$/.test(url.pathname) ||
+      /^\/video\/video\/embed\/videohash\/[A-Za-z0-9]+(?:\/.*)?$/.test(url.pathname);
   } catch { return false; }
 }
 
@@ -21,7 +21,7 @@ export function cleanProjects(value, existingProjects = []) {
     const title = { fa: String(p.title?.fa || "").slice(0,160), en: String(p.title?.en || "").slice(0,160) };
     const description = { fa: String(p.description?.fa || "").slice(0,2000), en: String(p.description?.en || "").slice(0,2000) };
     if (!title.fa) throw new Error("title_required");
-    if (!p.cover || !/^media\\/portfolio\\/[a-z0-9-]+\\.(?:jpg|jpeg|png|webp|gif|avif)$/.test(p.cover)) throw new Error("cover_image_required");
+    if (!p.cover || !/^media\/portfolio\/[a-z0-9-]+\.(?:jpg|jpeg|png|webp|gif|avif)$/.test(p.cover)) throw new Error("cover_image_required");
     if (p.category !== "poster" && !isAparatVideoUrl(p.videoUrl)) throw new Error("valid_aparat_url_required");
     const out = { ...(previous.get(slug) || {}), id: slug, slug, category: p.category, title, description, cover: p.cover };
     if (p.category !== "poster") {
