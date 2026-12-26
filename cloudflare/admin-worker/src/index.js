@@ -547,7 +547,7 @@ async function handle(request, env) {
     const readBody = async (limit = 8192) => {
       const bounded = await boundedRequest(request, limit);
       if (!bounded || !hasJsonContentType(bounded)) throw new Error("invalid_request");
-      return bounded.json();
+      try { return await bounded.json(); } catch { throw new Error("invalid_request"); }
     };
     try {
       if (path === "/api/customer/register" && request.method === "POST") {
