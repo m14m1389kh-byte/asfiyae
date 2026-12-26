@@ -578,7 +578,7 @@ async function handle(request, env) {
         const data = await readBody(8192);
         return json({ thread: await createCustomerThread(env, user, data) }, 201, headers);
       }
-      const threadMatch = path.match(/^\\/api\\/customer\\/support\\/([a-f0-9-]{36})(?:\\/messages)?$/i);
+      const threadMatch = path.match(new RegExp("^/api/customer/support/([a-f0-9-]{36})(?:/messages)?$", "i"));
       if (threadMatch && path.endsWith("/messages") && request.method === "POST") {
         const data = await readBody(8192);
         return json(await sendCustomerMessage(env, user, threadMatch[1], data), 200, headers);
@@ -709,7 +709,7 @@ async function handle(request, env) {
       if (!permitted("orders:read")) return json({ error: "forbidden" }, 403, headers);
       return json({ threads: await adminSupportThreads(env) }, 200, headers);
     }
-    const supportMatch = path.match(/^\\/api\\/support\\/threads\\/([a-f0-9-]{36})(?:\\/reply)?$/i);
+    const supportMatch = path.match(new RegExp("^/api/support/threads/([a-f0-9-]{36})(?:/reply)?$", "i"));
     if (supportMatch && path.endsWith("/reply") && request.method === "POST") {
       if (!permitted("orders:update")) return json({ error: "forbidden" }, 403, headers);
       const bounded = await boundedRequest(request, 8192);
