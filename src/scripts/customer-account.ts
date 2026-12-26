@@ -8,11 +8,11 @@ if (panel) {
   const status = $('[data-auth-status]');
   let mode: 'login' | 'register' = 'login';
   let user: {id:string;email:string;displayName:string}|null = null;
-  let activeThread = '';
+  let activeThread = '';\n  let sessionToken = '';\n  try { sessionToken = sessionStorage.getItem('asfiyae-customer-session') || ''; } catch {}
   const t = (faText:string,enText:string) => fa ? faText : enText;
   const fmtDate = (value:string) => { try { return new Date(value).toLocaleDateString(fa?'fa-IR':'en-US'); } catch { return value; } };
   async function request(path:string, options:RequestInit = {}) {
-    const response = await fetch(API + path, { ...options, credentials:'include', cache:'no-store', headers:{ ...(options.body ? {'content-type':'application/json'} : {}), ...(options.headers||{}) } });
+    const response = await fetch(API + path, { ...options, credentials:'include', cache:'no-store', headers:{ ...(options.body ? {'content-type':'application/json'} : {}), ...(sessionToken ? { authorization:'Bearer '+sessionToken } : {}), ...(options.headers||{}) } });
     const payload = await response.json().catch(()=>({}));
     if (!response.ok) throw new Error(payload.error || 'request_failed');
     return payload;
@@ -107,12 +107,12 @@ if (panel) {
     const payload:any={email:String(data.get('email')||''),password:String(data.get('password')||'')};
     if(mode==='register')payload.displayName=String(data.get('displayName')||'');
     const submit=$('[data-auth-submit]') as HTMLButtonElement;submit.disabled=true;
-    try {const result=await request('/api/customer/'+(mode==='register'?'register':'login'),{method:'POST',body:JSON.stringify(payload)});await enter(result.user);}
+    try {const result=await request('/api/customer/'+(mode==='register'?'register':'login'),{method:'POST',body:JSON.stringify(payload)});await enter(result.user,result.token);}
     catch(error){const code=error instanceof Error?error.message:'';const messages:any={email_exists:t('این ایمیل قبلاً ثبت شده است.','This email is already registered.'),invalid_credentials:t('ایمیل یا رمز عبور صحیح نیست.','Email or password is incorrect.'),weak_password:t('رمز عبور باید حداقل ۱۲ نویسه باشد.','Password must be at least 12 characters.'),invalid_email:t('ایمیل معتبر وارد کنید.','Enter a valid email address.'),invalid_name:t('نام نمایشی معتبر وارد کنید.','Enter a valid display name.')};showStatus(messages[code]||t('ارتباط برقرار نشد؛ دوباره تلاش کنید.','Request failed. Please try again.'),true);}
     finally{submit.disabled=false;}
   });
   panel.querySelectorAll<HTMLButtonElement>('[data-account-view]').forEach(button=>button.addEventListener('click',()=>setView(button.dataset.accountView!)));
-  $('[data-account-logout]').addEventListener('click',async()=>{try{await request('/api/customer/logout',{method:'POST'});}catch{}user=null;setLoggedIn(false);setMode('login');});
+  $('[data-account-logout]').addEventListener('click',async()=>{try{await request('/api/customer/logout',{method:'POST'});}catch{}sessionToken='';try{sessionStorage.removeItem('asfiyae-customer-session');}catch{}user=null;setLoggedIn(false);setMode('login');});
   $('[data-new-thread]').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget as HTMLFormElement;if(!form.reportValidity())return;const data=new FormData(form);try{await request('/api/customer/support',{method:'POST',body:JSON.stringify({subject:data.get('subject'),body:data.get('body')})});form.reset();await loadOverview();}catch{showStatus(t('ارسال پیام ناموفق بود.','Could not send message.'),true);}});
   $('[data-chat-back]').addEventListener('click',()=>{$('[data-chat]').hidden=true;$('[data-threads-list]').hidden=false;$('[data-new-thread]').hidden=false;activeThread='';});
   $('[data-chat-form]').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget as HTMLFormElement;const data=new FormData(form);try{await request('/api/customer/support/'+activeThread+'/messages',{method:'POST',body:JSON.stringify({body:data.get('body')})});form.reset();await loadThread();}catch{showStatus(t('ارسال پیام ناموفق بود.','Could not send message.'),true);}});
