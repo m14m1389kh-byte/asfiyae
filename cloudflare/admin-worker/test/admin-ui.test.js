@@ -237,6 +237,8 @@ test("GitHub Actions are pinned to immutable commits and malware scans block Pag
     assert.ok(refs.every(ref => /^[a-f0-9]{40}$/.test(ref)), "all GitHub Actions references must use full commit SHAs");
   }
   assert.match(pagesWorkflow, /clamscan --recursive --infected --no-summary public\/media\/portfolio/);
+  assert.match(securityWorkflow, /clamscan --recursive --infected --no-summary public\/media\/portfolio/);
   assert.match(pagesWorkflow, /sudo freshclam/);
+  assert.match(securityWorkflow, /sudo freshclam/);
   assert.doesNotMatch(securityWorkflow, /continue-on-error:\s*true/);
 });
