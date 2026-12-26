@@ -18,7 +18,7 @@ export function validateOrderPayload(data, now = new Date()) {
   const referenceUrl = String(data.referenceUrl || "").trim();
 
   if (!fullName || fullName.length > 120) throw new Error("invalid_name");
-  if (!/^\+989\d{9}$/.test(phone)) throw new Error("invalid_phone");
+  if (!/^\+98[1-9]\d{9}$/.test(phone)) throw new Error("invalid_phone");
   if (!SOCIAL_PLATFORMS.has(socialPlatform) || !/^[A-Za-z0-9_.-]{2,64}$/.test(socialHandle)) throw new Error("invalid_social_contact");
   if (!PROJECT_TYPES.has(projectType)) throw new Error("invalid_project_type");
   if (!["poster","aspect"].includes(formatKind)) throw new Error("invalid_format");
