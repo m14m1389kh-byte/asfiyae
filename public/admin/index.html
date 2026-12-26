@@ -83,14 +83,20 @@ async function imagePayload(file,slug){
   return {slug,mime:file.type,base64:btoa(binary)};
 }
 async function monitorPublication(commitSha){
+  let activeSha=commitSha;
   const started=Date.now();
   while(Date.now()-started<10*60*1000){
     await new Promise(resolve=>setTimeout(resolve,5000));
     try{
-      const state=await request("/api/publish-status?sha="+encodeURIComponent(commitSha));
+      const state=await request("/api/publish-status?sha="+encodeURIComponent(activeSha));
       if(state.state==="published"){
         msg($("appMessage"),"نمونه‌کار با موفقیت روی سایت منتشر شد.","ok");
         return;
+      }
+      if(state.state==="superseded"&&state.supersededBy){
+        activeSha=state.supersededBy;
+        msg($("appMessage"),"تغییر جدیدتری ثبت شده؛ وضعیت انتشار آخرین نسخه سایت بررسی می‌شود…");
+        continue;
       }
       if(state.state==="failed"){
         msg($("appMessage"),"اطلاعات ذخیره شده اما انتشار سایت ناموفق بود. اجرای انتشار را بررسی کنید: "+(state.runUrl||""),"error");
