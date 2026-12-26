@@ -200,3 +200,11 @@ test("global controls use short press feedback without elastic scaling or hover 
   assert.doesNotMatch(styles, /scale: 1\.0105 \.985|scale: 1\.003 \.9925|translate 3\.3s var\(--springy\)/);
   assert.match(styles, /\.pf-open:hover img \{ transform: none !important; box-shadow: none !important; \}/);
 });
+
+test("admin startup tolerates browser storage being unavailable", () => {
+  assert.match(adminHtml, /function storageGet\(area,key\)\{try\{return window\[area\]\.getItem\(key\)\}catch\{return null\}\}/);
+  assert.match(adminHtml, /function storageSet\(area,key,value\)\{try\{window\[area\]\.setItem\(key,value\);return true\}catch\{return false\}\}/);
+  assert.match(adminHtml, /function storageRemove\(area,key\)\{try\{window\[area\]\.removeItem\(key\);return true\}catch\{return false\}\}/);
+  assert.doesNotMatch(adminHtml, /(?:sessionStorage|localStorage)\.(?:getItem|setItem|removeItem)\(/);
+  assert.match(adminHtml, /addEventListener\("submit",async e=>\{e\.preventDefault\(\)/);
+});
