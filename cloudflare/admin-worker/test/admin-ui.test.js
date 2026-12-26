@@ -114,6 +114,12 @@ test("portfolio edits and deletes submit a baseline for conflict-safe updates", 
   assert.match(adminHtml, /project_conflict/);
 });
 
+test("portfolio cards use a non-empty localized title for image alt text", () => {
+  const portfolio = readFileSync(new URL("src/components/Portfolio.astro", root), "utf8");
+  assert.match(portfolio, /const pick = \(v: any\) => v\?\.\[lang\] \|\| v\?\.fa \|\| v\?\.en \|\| v \|\| ''/);
+  assert.match(portfolio, /alt=\{w\.title\}/);
+});
+
 test("portfolio detail pages fall back to a non-empty title when one locale is blank", () => {
   const seo = readFileSync(new URL("src/utils/seo.ts", root), "utf8");
   assert.match(seo, /p\.title\?\.\[lang\] \|\| p\.title\?\.fa \|\| p\.title\?\.en \|\| p\.slug/);
