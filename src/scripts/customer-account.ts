@@ -82,7 +82,8 @@ if (panel) {
     panel.querySelectorAll<HTMLButtonElement>('[data-account-view]').forEach(el=>el.classList.toggle('is-active',el.dataset.accountView===view));
     if(view==='overview') loadOverview().catch(()=>{});
   }
-  async function enter(userData:any) {
+  async function enter(userData:any, token?:string) {
+    if(token){sessionToken=token;try{sessionStorage.setItem('asfiyae-customer-session',token);}catch{}}
     user={id:userData.id,email:userData.email,displayName:userData.displayName};
     $('[data-user-name]').textContent=user.displayName;$('[data-user-email]').textContent=user.email;
     setLoggedIn(true);setView('overview');
