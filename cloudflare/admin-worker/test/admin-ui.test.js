@@ -121,16 +121,16 @@ test("portfolio edit preserves existing metadata when rebuilding the editable fi
 
 test("portfolio mutations use one atomic Git commit and expose real Pages deployment status", () => {
   const worker = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
-  assert.match(worker, /api\\/portfolio\\/transaction/);
-  assert.match(worker, /api\\/publish-status/);
+  assert.match(worker, /api\/portfolio\/transaction/);
+  assert.match(worker, /api\/publish-status/);
   assert.match(worker, /createPortfolioCommit\(env, files, parentSha/);
   assert.match(worker, /github_ref_conflict/);
-  assert.match(worker, /actions\\/workflows\\/pages.yml\\/runs/);
+  assert.match(worker, /actions\/workflows\/pages.yml\/runs/);
   assert.match(worker, /ASFIYAE_PORTFOLIO_AUDIT_WRITE_FAILED/);
   assert.match(worker, /atomic_transaction_required/);
-  assert.match(adminHtml, /api\\/portfolio\\/transaction/);
+  assert.match(adminHtml, /api\/portfolio\/transaction/);
   assert.match(adminHtml, /monitorPublication\(result.commitSha\)/);
-  assert.doesNotMatch(adminHtml, /api\\/upload/);
-  assert.doesNotMatch(adminHtml, /api\\/projects.*method:"PUT"/);
-  assert.doesNotMatch(adminHtml, /api\\/media\?path=/);
-});;
+  assert.doesNotMatch(adminHtml, /api\/upload/);
+  assert.doesNotMatch(adminHtml, /api\/projects.*method:"PUT"/);
+  assert.doesNotMatch(adminHtml, /api\/media\?path=/);
+});
