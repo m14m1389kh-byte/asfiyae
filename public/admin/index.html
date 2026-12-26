@@ -139,7 +139,7 @@ async function remove(i){
     const next=projects.filter((_,n)=>n!==i);
     const result=await request("/api/portfolio/transaction",{method:"POST",body:JSON.stringify({projects:next,baseProjects:projects})});
     projects=next;setView(activeView);
-    if(result.commitSha){msg($("appMessage"),"حذف نمونه‌کار و پاک‌سازی فایل بدون استفاده در یک Commit ثبت شد؛ در انتظار انتشار سایت…");void monitorPublication(result.commitSha)}
+    if(result.commitSha){msg($("appMessage"),"حذف نمونه‌کار در یک Commit ثبت شد؛ در انتظار انتشار سایت…");void monitorPublication(result.commitSha)}
   }catch(e){if(e.message==="project_conflict")await load();alert("حذف انجام نشد: "+friendlyError(e.message))}
 }
 function validAparat(value){try{const u=new URL(value);return u.protocol==="https:"&&(u.hostname==="aparat.com"||u.hostname.endsWith(".aparat.com"))&&(/^\/v\/[A-Za-z0-9]+(?:\/.*)?$/.test(u.pathname)||/^\/video\/video\/embed\/videohash\/[A-Za-z0-9]+(?:\/.*)?$/.test(u.pathname))}catch{return false}}
