@@ -57,7 +57,7 @@ jobs:
           node scripts/mobile-layout-smoke.mjs
       - name: Upload mobile layout screenshots and report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mobile-layout-review
           path: artifacts/mobile-layout-review/
