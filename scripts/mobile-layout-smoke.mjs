@@ -43,7 +43,11 @@ async function inspectPage(path, width) {
   } catch (error) {
     throw new Error(path + ' remained in loading state. Browser errors: ' + pageErrors.join(' | ') + '. ' + String(error));
   }
-  await page.evaluate(() => document.fonts.ready.then(() => true));
+  // Font loading must not hold the entire responsive smoke suite indefinitely if a font host stalls.
+  await page.evaluate(async () => Promise.race([
+    document.fonts.ready.then(() => true),
+    new Promise((resolve) => setTimeout(() => resolve(false), 8000)),
+  ]));
   if (path === '/fa/' || path === '/en/') {
     assert(['float-only-pending', 'float-only', 'float-only-fallback'].includes(
       await page.locator('.team-logo').getAttribute('data-logo-motion') || ''
