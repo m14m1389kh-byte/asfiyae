@@ -28,8 +28,8 @@ const fa = lang === 'fa';
         <label class="order-field"><span>{fa ? 'جهت ویدئو' : 'Video orientation'} *</span><select name="videoFormat" id="videoFormatSelect"><option value="vertical">{fa ? 'عمودی · ۹:۱۶' : 'Vertical · 9:16'}</option><option value="horizontal">{fa ? 'افقی · ۱۶:۹' : 'Horizontal · 16:9'}</option><option value="square">{fa ? 'مربعی · ۱:۱' : 'Square · 1:1'}</option><option value="custom">{fa ? 'نسبت ابعاد سفارشی' : 'Custom aspect ratio'}</option></select></label>
       </div>
       <div id="customDimensions" class="order-grid hidden">
-        <label class="order-field"><span>{fa ? 'عرض' : 'Width'} *</span><input id="orderWidth" name="width" type="number" min="1" max="20000" step="1" inputmode="numeric"></label>
-        <label class="order-field"><span>{fa ? 'ارتفاع' : 'Height'} *</span><input id="orderHeight" name="height" type="number" min="1" max="20000" step="1" inputmode="numeric"></label>
+        <label class="order-field"><span>{fa ? 'عرض' : 'Width'} *</span><input id="orderWidth" name="width" type="number" min="1" max="20000" step="any" inputmode="numeric"></label>
+        <label class="order-field"><span>{fa ? 'ارتفاع' : 'Height'} *</span><input id="orderHeight" name="height" type="number" min="1" max="20000" step="any" inputmode="numeric"></label>
         <label class="order-field"><span>{fa ? 'واحد اندازه‌گیری' : 'Unit'} *</span><select id="orderUnit" name="unit"><option value="px">پیکسل (px)</option><option value="cm">سانتی‌متر (cm)</option></select></label>
       </div>
       <p class="order-hint">{fa ? 'برای پوستر، اندازه‌های استاندارد A4 تا A1 یا ابعاد دلخواه را انتخاب کنید. برای تدوین و ویدئوی هوش مصنوعی، قالب عمودی، افقی، مربعی یا نسبت دلخواه در دسترس است.' : 'Choose a standard A-series poster size or custom dimensions. Videos support vertical, horizontal, square or a custom aspect ratio.'}</p>
