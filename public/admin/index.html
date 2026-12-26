@@ -110,8 +110,9 @@ async function monitorPublication(commitSha,requestId){
         continue;
       }
       if(state.state==="failed"){
-        msg($("appMessage"),"انتشار سایت ناموفق بود؛ عملیات بعدی تا بررسی خطا متوقف می‌ماند: "+(state.runUrl||""),"error");
-        return;
+        msg($("appMessage"),"انتشار ناموفق شد؛ صف تا موفقیت انتشار متوقف است. اجرای Pages را در GitHub Actions دوباره اجرا کنید: "+(state.runUrl||""),"error");
+        await new Promise(resolve=>setTimeout(resolve,15000));
+        continue;
       }
       msg($("appMessage"),"نمونه‌کار ذخیره شده؛ انتشار سایت در حال اجراست. عملیات بعدی پس از تأیید انتشار آغاز می‌شود…");
     }catch(error){
