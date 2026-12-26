@@ -34,7 +34,7 @@ export function validateOrderPayload(data, now = new Date()) {
 
   let width = null, height = null, unit = null;
   if (formatKind === "poster") {
-    if (projectType !== "poster" || !["A4","A3","A2","A1","square","custom"].includes(formatValue)) throw new Error("invalid_format");
+    if (projectType !== "poster" || !["A0-vertical","A0-horizontal","A1-vertical","A1-horizontal","A2-vertical","A2-horizontal","A3-vertical","A3-horizontal","A4-vertical","A4-horizontal","A5-vertical","A5-horizontal","square","custom"].includes(formatValue)) throw new Error("invalid_format");
   } else {
     if (projectType === "poster" || !["vertical","horizontal","square","custom"].includes(formatValue)) throw new Error("invalid_format");
   }
