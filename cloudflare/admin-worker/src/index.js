@@ -553,16 +553,16 @@ async function handle(request, env) {
       if (path === "/api/customer/register" && request.method === "POST") {
         const data = await readBody();
         const session = await customerRegister(data, env);
-        return json({ ok: true, user: session.user }, 201, { ...headers, "set-cookie": customerCookie(session.token, session.maxAge) });
+        return json({ ok: true, user: session.user, token: session.token }, 201, headers);
       }
       if (path === "/api/customer/login" && request.method === "POST") {
         const data = await readBody();
         const session = await customerLogin(data, env);
-        return json({ ok: true, user: session.user }, 200, { ...headers, "set-cookie": customerCookie(session.token, session.maxAge) });
+        return json({ ok: true, user: session.user, token: session.token }, 200, headers);
       }
       if (path === "/api/customer/logout" && request.method === "POST") {
         await customerLogout(request, env);
-        return json({ ok: true }, 200, { ...headers, "set-cookie": customerCookie("", 0) });
+        return json({ ok: true }, 200, headers);
       }
       const user = await customerSession(request, env);
       if (!user) return json({ error: "customer_unauthorized" }, 401, headers);
