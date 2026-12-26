@@ -283,14 +283,14 @@ test("admin project orders are permission-gated and have verified update/delete 
 
 test("project order form restricts field character sets and uses clear stacked inputs", () => {
   assert.match(orderForm, /data-charset="digits"/);
-  assert.match(orderForm, /data-charset="fa-name"/);
-  assert.match(orderForm, /data-charset="fa-text"/);
-  assert.match(orderForm, /data-charset="username"/);
+  assert.match(orderForm, /data-charset="fa-name" required minlength="6"/);
+  assert.match(orderForm, /data-charset="fa-text" required minlength="51"/);
+  assert.match(orderForm, /data-charset="username" pattern="\[A-Za-z\]\[A-Za-z0-9_.\]\{5,63\}" required minlength="6"/);
   assert.match(orderForm, /data-charset="budget"/);
   assert.match(orderForm, /toLocaleString\('en-US'/);
   assert.match(orderForm, /replace\(\/\,\/g, ''\)/);
   assert.match(orderForm, /grid-template-columns:minmax\(0,1fr\)/);
   assert.match(orderForm, /required-mark/);
-  assert.match(orderForm, /با ذخیره اطلاعات موافقم/);
+  assert.match(orderForm, /قبول کردن ذخیره اطلاعات شخصی/);
   assert.doesNotMatch(orderForm, /order-privacy-note/);
 });
