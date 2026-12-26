@@ -65,9 +65,9 @@ cards.forEach((card) => card.querySelector('.pf-fav')!.addEventListener('click',
   favorites = read();
   favorites = favorites.includes(id) ? favorites.filter((x) => x !== id) : [...favorites, id];
   try { localStorage.setItem(KEY, JSON.stringify(favorites)); } catch {}
-  fetch('https://asfiyae-admin-api.m14m1389kh.workers.dev/api/customer/favorites', {
+  let customerAuth: Record<string,string> = {}; try { const token = sessionStorage.getItem('asfiyae-customer-session'); if (token) customerAuth = { authorization: 'Bearer ' + token }; } catch {}\n  fetch('https://asfiyae-admin-api.m14m1389kh.workers.dev/api/customer/favorites', {
     method: 'POST', credentials: 'include', cache: 'no-store',
-    headers: { 'content-type': 'application/json', ...(sessionStorage.getItem('asfiyae-customer-session') ? { authorization: 'Bearer ' + sessionStorage.getItem('asfiyae-customer-session') } : {}) },
+    headers: { 'content-type': 'application/json', ...customerAuth },
     body: JSON.stringify({ slug: id, enabled: favorites.includes(id) }),
   }).catch(() => {});
   document.dispatchEvent(new CustomEvent('asfiyae:favorites-updated'));
