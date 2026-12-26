@@ -588,7 +588,8 @@ async function handle(request, env) {
     } catch (error) {
       const code = String(error?.message || "");
       if (["invalid_email","invalid_name","weak_password","invalid_message","invalid_favorite","invalid_request"].includes(code)) return json({ error: code }, 400, headers);
-      if (code === "email_exists") return json({ error: code }, 409, headers);\n      if (code === "rate_limited") return json({ error: code }, 429, headers);
+      if (code === "email_exists") return json({ error: code }, 409, headers);
+      if (code === "rate_limited") return json({ error: code }, 429, headers);
       if (code === "invalid_credentials" || code === "customer_unauthorized") return json({ error: "invalid_credentials" }, 401, headers);
       if (code === "thread_not_found") return json({ error: code }, 404, headers);
       if (code === "accounts_unavailable") return json({ error: code }, 503, headers);
