@@ -107,3 +107,14 @@ test("admin security cards, nested portfolio navigation and contextual stats are
   assert.doesNotMatch(adminHtml, /msg\(\$\("appMessage"\),"هشدار امنیتی:/, "normal login events must not be shown as security warnings");
   assert.doesNotMatch(adminHtml, /if\(events\.length\)\{const latest=events\[0\]/);
 });
+
+test("portfolio edits and deletes submit a baseline for conflict-safe updates", () => {
+  assert.match(adminHtml, /baseProjects:projects/);
+  assert.match(adminHtml, /const p=\{\.\.\.\(old\|\|\{\}\)/);
+  assert.match(adminHtml, /project_conflict/);
+});
+
+test("portfolio edit preserves existing metadata when rebuilding the editable fields", () => {
+  assert.match(adminHtml, /const p=\{\.\.\.\(old\|\|\{\}\),id:slug,slug,category:categoryValue/);
+  assert.match(adminHtml, /if\(err\.message==="project_conflict"\)await load\(\)/);
+});
