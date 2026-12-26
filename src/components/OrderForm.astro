@@ -150,7 +150,7 @@ if (form) {
     try {
       const response = await fetch(API + '/api/orders', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', ...(sessionStorage.getItem('asfiyae-customer-session') ? { authorization: 'Bearer ' + sessionStorage.getItem('asfiyae-customer-session') } : {}) },
+        headers: { 'content-type': 'application/json', ...customerAuth },
         body: JSON.stringify(payload),
         cache: 'no-store'
       });
