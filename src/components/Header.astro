@@ -26,6 +26,7 @@ const current = (id: string) => (page === id ? 'page' : undefined);
     <div class="wrap hdr-row">
       <div class="hdr-brand">
         <button type="button" class="icon-btn" data-open="drawer" aria-label={t.menu} aria-haspopup="dialog"><Icon name="menu" /></button>
+        <button type="button" class="icon-btn account-trigger" data-account-open aria-label={lang === "fa" ? "حساب کاربری" : "Account"} title={lang === "fa" ? "حساب کاربری" : "Account"}><Icon name="user" /></button>
         <Logo lang={lang} />
       </div>
       <div class="hdr-actions">
