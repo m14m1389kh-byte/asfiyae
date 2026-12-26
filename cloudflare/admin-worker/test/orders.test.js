@@ -33,6 +33,7 @@ test("requires privacy consent, budget, and a non-past delivery date", () => {
   assert.throws(() => validateOrderPayload({ ...valid, privacyAccepted: false }, new Date("2026-12-27T00:00:00Z")), /privacy_required/);
   assert.throws(() => validateOrderPayload({ ...valid, budget: 0 }, new Date("2026-12-27T00:00:00Z")), /invalid_budget/);
   assert.throws(() => validateOrderPayload({ ...valid, deadline: "2026-12-26" }, new Date("2026-12-27T00:00:00Z")), /invalid_deadline/);
+  assert.throws(() => validateOrderPayload({ ...valid, deadline: "2027-02-31" }, new Date("2026-12-27T00:00:00Z")), /invalid_deadline/);
 });
 
 test("requires poster sizes or valid custom dimensions", () => {
