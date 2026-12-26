@@ -68,6 +68,6 @@ test("requires more than 50 Persian-character description and rejects Latin text
   const now = new Date("2026-12-27T00:00:00Z");
   assert.throws(() => validateOrderPayload({ ...valid, description: "توضیحات کوتاه" }, now), /invalid_description/);
   assert.throws(() => validateOrderPayload({ ...valid, description: "This is a long English description that should not be accepted by the form" }, now), /invalid_description/);
-  const description = "این توضیحات فارسی برای بررسی سفارش نوشته شده و بیش از پنجاه نویسه دارد و جزئیات لازم را شرح می‌دهد";
+  const description = "این توضیحات فارسی برای بررسی سفارش نوشته شده و بیش از پنجاه نویسه دارد و جزئیات لازم را شرح می دهد";
   assert.ok(validateOrderPayload({ ...valid, description }, now).description.length > 50);
 });
