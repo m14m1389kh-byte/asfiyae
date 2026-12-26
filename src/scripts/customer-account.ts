@@ -41,9 +41,10 @@ if (panel) {
     ]);
     $('[data-stat-orders]').textContent=String(orders.orders.length);
     $('[data-stat-favorites]').textContent=String(favorites.favorites.length);
-    $('[data-stat-unread]').textContent='—';
+    const unread=threads.threads.reduce((total:any,item:any)=>total+Number(item.unread_count||0),0);
+    $('[data-stat-unread]').textContent=String(unread);
     $('[data-order-count]').textContent=String(orders.orders.length);
-    $('[data-support-count]').textContent=String(threads.threads.length);
+    $('[data-support-count]').textContent=String(unread||threads.threads.length);
     await renderOrders(orders.orders);
     await renderFavorites(favorites.favorites);
     await renderThreads(threads.threads);
