@@ -913,7 +913,7 @@ async function handle(request, env) {
         slot = await queue.claimPortfolio(requestId, Date.now(), queueLeaseMs);
       }
       if (!slot.acquired) {
-        if (slot.activeRequestId === requestId && slot.activeCommitSha) return json({ ok: true, count: (await readProjects(env)).projects.length, commitSha: slot.activeCommitSha, requestId, publication: "queued" }, 202, headers);
+        if (slot.activeRequestId === requestId && slot.activeCommitSha) return json({ ok: true, commitSha: slot.activeCommitSha, requestId, publication: "queued" }, 202, headers);
         return json({ error: "portfolio_queued", position: slot.position }, 409, headers);
       }
       let keepQueueLock = false;
