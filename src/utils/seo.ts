@@ -4,7 +4,9 @@ import projects from '../../data/projects.json';
 import categories from '../../data/categories.json';
 import { asset, type Lang } from './i18n';
 
-const hasRealProjects = (projects as any[]).some((p) => p.slug && p.title);
+const hasRealProjects = !site.sample && (projects as any[]).some((p) =>
+  p.slug && p.title && p.isSample !== true && p.sample !== true && p.status !== 'sample'
+);
 const hasSocialLinks = social.some((s) => Boolean(s.url));
 
 export const brand = (lang: Lang) => (lang === 'fa' ? `${site.tagline.fa} ${site.name.fa}` : `${site.name.en} ${site.tagline.en}`);

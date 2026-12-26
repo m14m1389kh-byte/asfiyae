@@ -130,8 +130,10 @@ const path = Astro.props.path ?? (page ? `${page}/` : '');
         const prepareImages = () => {
           // Promote only images close to the initial viewport. Keeping distant
           // images lazy avoids turning a long page into a burst of eager downloads.
-          const nearViewport = innerHeight * 1.5;
-          document.querySelectorAll('main img[loading="lazy"]').forEach((img) => {
+          // Keep the visible team logo eager, but do not pull portfolio images
+          // from the next section into the initial mobile network burst.
+          const nearViewport = innerHeight * 0.9;
+          document.querySelectorAll('main img[src][loading="lazy"]:not([data-src])').forEach((img) => {
             const rect = img.getBoundingClientRect();
             if (rect.top <= nearViewport && rect.bottom >= -innerHeight * 0.25) {
               img.loading = 'eager';
@@ -143,6 +145,39 @@ const path = Astro.props.path ?? (page ? `${page}/` : '');
           document.addEventListener('DOMContentLoaded', prepareImages, { once: true });
         } else {
           prepareImages();
+        }
+      })();
+    </script>
+    <script is:inline>
+      (() => {
+        const loadImage = (image) => {
+          const source = image.dataset.src;
+          if (!source) return;
+          image.src = source;
+          image.loading = 'eager';
+          image.decoding = 'async';
+          delete image.dataset.src;
+        };
+        const observeImages = () => {
+          const images = [...document.querySelectorAll('main img[data-src]')];
+          if (!images.length) return;
+          if (!('IntersectionObserver' in window)) {
+            images.forEach(loadImage);
+            return;
+          }
+          const observer = new IntersectionObserver((entries) => {
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue;
+              loadImage(entry.target);
+              observer.unobserve(entry.target);
+            }
+          }, { rootMargin: '0px 0px -20% 0px' });
+          images.forEach((image) => observer.observe(image));
+        };
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', observeImages, { once: true });
+        } else {
+          observeImages();
         }
       })();
     </script>

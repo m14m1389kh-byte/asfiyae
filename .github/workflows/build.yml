@@ -6,6 +6,7 @@ on:
       - main
       - "security/**"
       - "hosting/**"
+      - "performance/**"
   pull_request:
     branches:
       - main

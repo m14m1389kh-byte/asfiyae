@@ -1,6 +1,8 @@
 ---
 import site from '../../data/site.json';
 import medium from '../assets/fonts/peyda-medium.woff2?url';
+import bold from '../assets/fonts/peyda-bold.woff2?url';
+import black from '../assets/fonts/peyda-black.woff2?url';
 import { asset, url, ui, type Lang } from '../utils/i18n';
 import { brand, pages, socialUrls } from '../utils/seo';
 
@@ -84,6 +86,8 @@ if (origin && index) {
 <link rel="icon" type="image/png" sizes="96x96" href={asset('seo/favicon-96.png')} />
 <link rel="apple-touch-icon" href={asset('seo/apple-touch-icon.png')} />
 <link rel="preload" as="font" type="font/woff2" href={medium} crossorigin />
+<link rel="preload" as="font" type="font/woff2" href={bold} crossorigin />
+<link rel="preload" as="font" type="font/woff2" href={black} crossorigin />
 {graph.length > 0 && <script type="application/ld+json" is:inline set:html={JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c')} />}
 {site.googleSiteVerification && <meta name="google-site-verification" content={site.googleSiteVerification} />}
 {ga4 && (

@@ -1,13 +1,13 @@
 // پس‌زمینه‌ی تور نقطه‌ای: این فایل فقط رویدادهای صفحه را به رسام (net-core) می‌رساند
 import { createNet, type NetMessage } from './net-core';
 import NetWorker from './net.worker?worker';
-import { getPerformanceProfile, type APEProfile } from '../utils/adaptive-performance';
+import { getPerformanceProfile, type APELevel, type APEProfile } from '../utils/adaptive-performance';
 
 const root = document.documentElement;
 const layers = ['.net-bg', '.net-focus', '.net-holo'].map((s) => document.querySelector<HTMLCanvasElement>(s)!) as
   [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement];
 const canvas = layers[0];
-let profile: APEProfile = getPerformanceProfile('high');
+let profile: APEProfile = getPerformanceProfile((root.dataset.apeLevel as APELevel) || 'balanced');
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 let inViewport = !('IntersectionObserver' in window);
 

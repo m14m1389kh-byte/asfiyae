@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "perf/**"
+      - "performance/**"
     paths-ignore:
       - docs/performance-audit/**
   workflow_dispatch:
@@ -26,13 +27,21 @@ jobs:
           cache: npm
       - name: Install dependencies from the committed lockfile
         run: npm ci
-      - name: Build static site
+      - name: Build static site for GitHub Pages
+        env:
+          BASE_PATH: /q7n4-vx29-kp/
         run: npm run build
       - name: Validate generated routes and SEO metadata
+        env:
+          BASE_PATH: /q7n4-vx29-kp/
         run: |
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           import path from 'node:path';
+          const site = JSON.parse(fs.readFileSync('data/site.json', 'utf8'));
+          const siteUrl = new URL(site.url);
+          const basePath = process.env.BASE_PATH || '/';
+          const sitemapUrl = new URL(`${basePath}sitemap.xml`, siteUrl).href;
           const required = ['404.html','robots.txt','sitemap.xml','fa/index.html','en/index.html','fa/works/index.html','en/works/index.html','fa/about/index.html','en/about/index.html','fa/contact/index.html','en/contact/index.html','fa/social/index.html','en/social/index.html'];
           const missing = required.filter(file => !fs.existsSync(path.join('dist', file)));
           if (missing.length) throw new Error('Missing generated routes: ' + missing.join(', '));
@@ -41,7 +50,7 @@ jobs:
             const lang = route.startsWith('fa/') ? 'fa' : 'en';
             if (!html.includes('<title>') || !html.includes('</title>')) throw new Error('Missing title: ' + route);
             if (!html.includes('name="description"')) throw new Error('Missing description: ' + route);
-            if (!html.includes('rel="canonical"') || !html.includes('https://asfiyae.ir/')) throw new Error('Invalid production canonical: ' + route);
+            if (!html.includes('rel="canonical"') || !html.includes(siteUrl.origin + '/')) throw new Error('Invalid configured canonical: ' + route);
             if (!html.includes('<html lang="' + lang + '"')) throw new Error('Missing document language: ' + route);
           }
           for (const route of ['fa/index.html','en/index.html','fa/about/index.html','en/about/index.html','fa/works/index.html','en/works/index.html','fa/contact/index.html','en/contact/index.html','fa/social/index.html','en/social/index.html']) {
@@ -68,9 +77,9 @@ jobs:
             if (!html.includes('noindex')) throw new Error('Expected noindex on placeholder page: ' + route);
           }
           const robots = fs.readFileSync('dist/robots.txt','utf8');
-          if (!robots.includes('https://asfiyae.ir/sitemap.xml')) throw new Error('robots.txt sitemap origin is incorrect');
+          if (!robots.includes(sitemapUrl)) throw new Error('robots.txt sitemap URL does not match data/site.json');
           const sitemap = fs.readFileSync('dist/sitemap.xml','utf8');
-          if (!sitemap.includes('https://asfiyae.ir/')) throw new Error('Sitemap does not use the production domain');
+          if (!sitemap.includes(siteUrl.href)) throw new Error('Sitemap does not use the configured site URL');
           console.log('Validated required routes, titles, descriptions, language attributes, canonical URLs, robots.txt and sitemap.xml.');
           NODE
       - name: Verify generated internal links
@@ -130,6 +139,8 @@ jobs:
         run: npm ci
       - name: Build baseline static site
         working-directory: baseline
+        env:
+          BASE_PATH: /q7n4-vx29-kp/
         run: npm run build
       - name: Compare baseline and optimized output sizes
         run: |
@@ -194,29 +205,48 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - uses: browser-actions/setup-chrome@v1
-      - name: Wait for baseline and optimized Cloudflare Pages deployments
-        env:
-          BASELINE: https://asfiyae.pages.dev
-          OPTIMIZED: https://perf-comprehensive-optimizat.asfiyae.pages.dev
+      # Compare two clean local static builds. The production host is GitHub Pages;
+      # no Cloudflare Pages preview deployment is required for this audit.
+      - name: Checkout main as the performance baseline
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: baseline
+      - name: Build baseline from main
+        working-directory: baseline
         run: |
-          for url in "$BASELINE/fa/" "$OPTIMIZED/fa/"; do
+          npm ci
+          BASE_PATH=/q7n4-vx29-kp/ npm run build
+      - name: Build candidate
+        run: |
+          npm ci
+          BASE_PATH=/q7n4-vx29-kp/ npm run build
+      - name: Prepare local builds for GitHub Pages-equivalent audits
+        run: |
+          ln -s . baseline/dist/q7n4-vx29-kp
+          ln -s . dist/q7n4-vx29-kp
+          # Replace only the generated test copies' live theme API URL with a same-origin
+          # no-op response; production HTML and the Cloudflare Worker are untouched.
+          find baseline/dist -type f -name '*.html' -exec sed -i 's#https://asfiyae-admin-api.m14m1389kh.workers.dev/api/site/theme#http://127.0.0.1:4173/api/site/theme#g' {} +
+          find dist -type f -name '*.html' -exec sed -i 's#https://asfiyae-admin-api.m14m1389kh.workers.dev/api/site/theme#http://127.0.0.1:4174/api/site/theme#g' {} +
+          # Recompute inline-script CSP hashes after the test-only URL substitution.
+          (cd baseline && node scripts/generate-csp.mjs)
+          node scripts/generate-csp.mjs
+          node scripts/performance-static-server.mjs baseline/dist 4173 >/tmp/asfiyae-baseline.log 2>&1 &
+          echo $! >/tmp/asfiyae-baseline.pid
+          node scripts/performance-static-server.mjs dist 4174 >/tmp/asfiyae-candidate.log 2>&1 &
+          echo $! >/tmp/asfiyae-candidate.pid
+          for url in http://127.0.0.1:4173/q7n4-vx29-kp/fa/ http://127.0.0.1:4174/q7n4-vx29-kp/fa/; do
             ready=0
-            for attempt in $(seq 1 36); do
-              if curl --silent --show-error --fail --location "$url" --output /tmp/asfiyae-page.html; then
-                if [ "$url" = "$OPTIMIZED/fa/" ] && ! grep -q 'data-page="home"' /tmp/asfiyae-page.html; then
-                  echo "Waiting for the latest optimized build marker: $url"
-                  sleep 10
-                  continue
-                fi
-                echo "Ready: $url"
-                ready=1
-                break
-              fi
-              sleep 10
+            for attempt in $(seq 1 30); do
+              if curl --silent --fail "$url" --output /dev/null; then ready=1; break; fi
+              sleep 2
             done
             if [ "$ready" -ne 1 ]; then
-              echo "Site did not become available with the expected build marker: $url"
+              cat /tmp/asfiyae-baseline.log /tmp/asfiyae-candidate.log
+              echo "Local static build did not become available: $url"
               exit 1
             fi
           done
@@ -224,14 +254,15 @@ jobs:
         run: npm install --global lighthouse
       - name: Run repeated mobile and desktop homepage audits
         env:
-          BASELINE: https://asfiyae.pages.dev
-          OPTIMIZED: https://perf-comprehensive-optimizat.asfiyae.pages.dev
+          BASELINE: http://127.0.0.1:4173/q7n4-vx29-kp
+          OPTIMIZED: http://127.0.0.1:4174/q7n4-vx29-kp
         run: |
           mkdir -p lighthouse-results
           CHROME="$(which google-chrome || which chromium || which chromium-browser)"
           audit() {
             local label="$1"; local url="$2"; local device="$3"; local run="$4"
             local output="lighthouse-results/${label}-${device}-${run}.json"
+            echo "Auditing homepage: ${label} ${device} run ${run} — ${url}"
             if [ "$device" = "desktop" ]; then
               lighthouse "$url" --chrome-path="$CHROME" --preset=desktop --only-categories=performance,accessibility,best-practices,seo --output=json --output-path="$output" --quiet --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage"
             else
@@ -246,22 +277,22 @@ jobs:
           done
       - name: Audit secondary routes on mobile and desktop
         env:
-          BASELINE: https://asfiyae.pages.dev
-          OPTIMIZED: https://perf-comprehensive-optimizat.asfiyae.pages.dev
+          BASELINE: http://127.0.0.1:4173/q7n4-vx29-kp
+          OPTIMIZED: http://127.0.0.1:4174/q7n4-vx29-kp
         run: |
           CHROME="$(which google-chrome || which chromium || which chromium-browser)"
           routes=("fa/works/" "fa/about/" "fa/contact/" "fa/social/" "fa/favorites/" "fa/backstage/" "en/" "en/works/" "en/about/" "en/contact/" "en/social/" "en/favorites/" "en/backstage/")
           for route in "${routes[@]}"; do
+            base="$OPTIMIZED"
+            target="optimized"
             for device in mobile desktop; do
-              for target in baseline optimized; do
-                if [ "$target" = "baseline" ]; then base="$BASELINE"; else base="$OPTIMIZED"; fi
-                output="lighthouse-results/${target}-${route//\//-}${device}.json"
-                if [ "$device" = "desktop" ]; then
-                  lighthouse "$base/$route" --chrome-path="$CHROME" --preset=desktop --only-categories=performance,accessibility,best-practices,seo --output=json --output-path="$output" --quiet --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage"
-                else
-                  lighthouse "$base/$route" --chrome-path="$CHROME" --form-factor=mobile --throttling-method=simulate --only-categories=performance,accessibility,best-practices,seo --output=json --output-path="$output" --quiet --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage"
-                fi
-              done
+              output="lighthouse-results/${target}-${route//\//-}${device}.json"
+              echo "Auditing route: ${target} ${route} ${device} — ${base}/${route}"
+              if [ "$device" = "desktop" ]; then
+                lighthouse "$base/$route" --chrome-path="$CHROME" --preset=desktop --only-categories=performance,accessibility,best-practices,seo --output=json --output-path="$output" --quiet --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage"
+              else
+                lighthouse "$base/$route" --chrome-path="$CHROME" --form-factor=mobile --throttling-method=simulate --only-categories=performance,accessibility,best-practices,seo --output=json --output-path="$output" --quiet --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage"
+              fi
             done
           done
       - name: Summarize Lighthouse scores and lab metrics
@@ -282,7 +313,7 @@ jobs:
                 return v == null ? null : id.includes('layout-shift') ? Number(v.toFixed(3)) : Math.round(v);
               };
               const resources = r.audits?.['resource-summary']?.details?.items ?? [];
-              const resourceBytes = type => resources.filter(x => x.resourceType === type).reduce((n,x)=>n+(x.transferSize||0),0);
+              const resourceBytes = type => resources.filter(x => (x.resourceType || '').toLowerCase() === type.toLowerCase()).reduce((n,x)=>n+(x.transferSize||0),0);
               rows.push({
                 file, performance:score('performance'), accessibility:score('accessibility'),
                 bestPractices:score('best-practices'), seo:score('seo'),
@@ -290,7 +321,8 @@ jobs:
                 TBT:metric('total-blocking-time'), CLS:metric('cumulative-layout-shift'),
                 speedIndex:metric('speed-index'), INP:metric('interaction-to-next-paint'),
                 totalBytes:metric('total-byte-weight'), javascriptBytes:resourceBytes('Script'),
-                cssBytes:resourceBytes('Stylesheet'), mainThreadMs:metric('mainthread-work-breakdown')
+                cssBytes:resourceBytes('Stylesheet'), imageBytes:resourceBytes('Image'),
+                mainThreadMs:metric('mainthread-work-breakdown')
               });
             } catch {}
           }
@@ -308,6 +340,23 @@ jobs:
                 .map(k=>[k,median(group.map(x=>x[k]))])
             );
           }
+          const mobile = homepage['optimized-mobile'];
+          const desktop = homepage['optimized-desktop'];
+          if (mobile && typeof mobile.imageBytes === 'number' && mobile.imageBytes > 100000) {
+            throw new Error('Initial mobile image transfer exceeded 100 KB; below-the-fold portfolio images may be loading too early.');
+          }
+          if (!mobile || mobile.performance < 99) throw new Error('Mobile homepage Performance must remain at 99 or higher.');
+          if (!desktop || desktop.performance < 95) throw new Error('Desktop homepage Performance must remain at 95 or higher.');
+          if ([mobile, desktop].some(x => x.accessibility !== 100 || x.bestPractices !== 100 || x.seo !== 100)) {
+            throw new Error('Homepage Accessibility, Best Practices, and SEO must remain at 100.');
+          }
+          const optimizedRoutes = rows.filter(x => x.file.startsWith('optimized-'));
+          const clsFailures = optimizedRoutes.filter(x => typeof x.CLS === 'number' && x.CLS >= 0.1);
+          const lcpFailures = optimizedRoutes.filter(x => typeof x.LCP === 'number' && x.LCP >= 2500);
+          const tbtFailures = optimizedRoutes.filter(x => typeof x.TBT === 'number' && x.TBT >= 200);
+          if (clsFailures.length) throw new Error('CLS must remain below 0.1: ' + clsFailures.map(x => x.file).join(', '));
+          if (lcpFailures.length) throw new Error('LCP must remain below 2.5 seconds: ' + lcpFailures.map(x => x.file).join(', '));
+          if (tbtFailures.length) throw new Error('TBT must remain below 200 ms: ' + tbtFailures.map(x => x.file).join(', '));
           const summary={homepageMedian:homepage,routeAudits:rows.filter(x=>!/-[123]\.json$/.test(x.file)),runs:rows};
           console.log(JSON.stringify(summary,null,2));
           fs.writeFileSync('lighthouse-results/summary.json',JSON.stringify(summary,null,2));

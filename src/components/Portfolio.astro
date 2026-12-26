@@ -79,17 +79,38 @@ const Sub = mode === 'home' ? 'h3' : 'h2';
     )}
 
     {groups.map((g, gi) => (
-      <div class="pf-group" data-group={g.id} data-title={g.title} hidden={mode === 'home' && gi > 0}>
+      <div class="pf-group" data-group={g.id} data-title={g.title} hidden={mode === 'favorites' || (mode === 'home' && gi > 0)}>
         {g.sections.map((s) => (
-          <div class="pf-section" data-section={s.tag}>
+          <div class="pf-section" data-section={s.tag} hidden={mode === 'favorites'}>
             <Sub class="pf-sub">{g.title}{s.title && <span>{s.title}</span>}</Sub>
             <ul class={`pf-grid pf-${s.shape}`}>
               {s.items.map((w) => (
-                <li class="pf-card" data-id={w.id} data-title={w.title} data-text={w.text} data-media={w.media} data-cover={w.cover} data-shape={s.shape} data-video={w.video ? '1' : ''} data-sample={w.sample ? '1' : ''}>
+                <li class="pf-card" hidden={mode === 'favorites'} data-id={w.id} data-title={w.title} data-text={w.text} data-media={w.media} data-cover={w.cover} data-shape={s.shape} data-video={w.video ? '1' : ''} data-sample={w.sample ? '1' : ''}>
                   <button type="button" class="pf-open" aria-haspopup="dialog">
                     <span class="pf-media">
                       {w.cover
-                        ? <img src={w.cover} alt={w.title} loading="lazy" decoding="async" />
+                        ? <>
+                            <img
+                              src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
+                              data-src={w.cover}
+                              alt={w.title}
+                              loading="lazy"
+                              decoding="async"
+                              fetchpriority="low"
+                              width={s.shape === 'horizontal' ? 1920 : 1080}
+                              height={s.shape === 'vertical' ? 1920 : s.shape === 'horizontal' ? 1080 : 1350}
+                            />
+                            <noscript>
+                              <img
+                                src={w.cover}
+                                alt={w.title}
+                                loading="lazy"
+                                decoding="async"
+                                width={s.shape === 'horizontal' ? 1920 : 1080}
+                                height={s.shape === 'vertical' ? 1920 : s.shape === 'horizontal' ? 1080 : 1350}
+                              />
+                            </noscript>
+                          </>
                         : <span class="pf-blank">{t.placeholder}</span>}
                       {w.video && <span class="pf-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 5 12 7-12 7Z" /></svg></span>}
                     </span>
@@ -107,7 +128,7 @@ const Sub = mode === 'home' ? 'h3' : 'h2';
       </div>
     ))}
 
-    {mode === 'favorites' && <p class="pf-empty" hidden>{fa ? 'هنوز اثری نشان نکرده‌اید. روی قلب هر اثر بزنید.' : 'Nothing saved yet. Tap the heart on any work.'}</p>}
+    {mode === 'favorites' && <p class="pf-empty">{fa ? 'هنوز اثری نشان نکرده‌اید. روی قلب هر اثر بزنید.' : 'Nothing saved yet. Tap the heart on any work.'}</p>}
     {mode !== 'works' && <p class="pf-more"><a class="btn" data-more href={url(lang, 'works/')}>{fa ? 'مشاهده بیشتر' : 'View more'}</a></p>}
   </div>
 
@@ -128,6 +149,32 @@ const Sub = mode === 'home' ? 'h3' : 'h2';
     </div>
   </dialog>
 </section>
+
+{mode === 'favorites' && (
+  <script is:inline>
+    (() => {
+      const root = document.querySelector('[data-pf="favorites"]');
+      if (!root) return;
+      let saved = [];
+      try {
+        const value = JSON.parse(localStorage.getItem('asfiyae-favorites') || '[]');
+        if (Array.isArray(value)) saved = value.filter((id) => typeof id === 'string');
+      } catch {}
+      const cards = [...root.querySelectorAll('.pf-card')];
+      const available = new Set(cards.map((card) => card.dataset.id));
+      const favorites = new Set(saved.filter((id) => available.has(id)));
+      cards.forEach((card) => { card.hidden = !favorites.has(card.dataset.id); });
+      root.querySelectorAll('.pf-section').forEach((section) => {
+        section.hidden = !section.querySelector('.pf-card:not([hidden])');
+      });
+      root.querySelectorAll('.pf-group').forEach((group) => {
+        group.hidden = !group.querySelector('.pf-section:not([hidden])');
+      });
+      const empty = root.querySelector('.pf-empty');
+      if (empty) empty.hidden = favorites.size > 0;
+    })();
+  </script>
+)}
 
 <script>
   import '../scripts/portfolio';

@@ -3,9 +3,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
-const siteBase = 'https://m14m1389kh-byte.github.io/asfiyae/';
-const origin = new URL(siteBase).origin;
-const basePath = new URL(siteBase).pathname;
+const site = JSON.parse(await fs.readFile(new URL('../data/site.json', import.meta.url), 'utf8'));
+const siteBase = new URL(site.url);
+const origin = siteBase.origin;
+const basePath = siteBase.pathname.endsWith('/') ? siteBase.pathname : siteBase.pathname + '/';
 async function walk(dir) {
   const entries = await fs.readdir(dir, { withFileTypes: true });
   const nested = await Promise.all(entries.map((entry) => {
