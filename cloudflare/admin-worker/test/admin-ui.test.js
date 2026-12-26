@@ -146,6 +146,9 @@ test("portfolio mutations use one atomic Git commit and expose real Pages deploy
   assert.match(worker, /CREATE TABLE IF NOT EXISTS portfolio_queue/);
   assert.match(worker, /claimPortfolio\(requestId/);
   assert.match(worker, /releasePortfolio\(requestId\)/);
+  assert.match(worker, /releasePortfolioByCommit\(sha\)/);
+  assert.match(worker, /replacePortfolioCommit\(sha, state\.supersededBy/);
+  assert.doesNotMatch(worker, /touchPortfolio/, "read-only status polling must not mutate queued requests");
   assert.match(worker, /getPortfolioPublishState\(env, sha\)/);
   assert.match(worker, /else if \(state\.state === "published"\)/);
   assert.doesNotMatch(worker, /state\.state === "published" \|\| state\.state === "failed"/, "failed Pages runs must not release the queue");
