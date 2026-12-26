@@ -21,7 +21,8 @@ const fa = lang === 'fa';
     <section class="order-format" aria-labelledby="formatTitle">
       <h2 id="formatTitle">{fa ? 'سایز و قالب پروژه' : 'Project format and size'}</h2>
       <div id="posterFormat" class="order-grid">
-        <label class="order-field"><span>{fa ? 'اندازه پوستر' : 'Poster size'} *</span><select name="posterSize" id="posterSize"><option value="A4">A4</option><option value="A3">A3</option><option value="A2">A2</option><option value="A1">A1</option><option value="square">{fa ? 'مربعی' : 'Square'}</option><option value="custom">{fa ? 'ابعاد سفارشی' : 'Custom size'}</option></select></label>
+        <label class="order-field"><span>{fa ? 'اندازه پوستر' : 'Poster size'} *</span><select name="posterSize" id="posterSize"><option value="A5">A5 · ۱۴٫۸ × ۲۱ cm</option><option value="A4">A4 · ۲۱ × ۲۹٫۷ cm</option><option value="A3">A3 · ۲۹٫۷ × ۴۲ cm</option><option value="A2">A2 · ۴۲ × ۵۹٫۴ cm</option><option value="A1">A1 · ۵۹٫۴ × ۸۴٫۱ cm</option><option value="A0">A0 · ۸۴٫۱ × ۱۱۸٫۹ cm</option><option value="square">{fa ? 'مربعی' : 'Square'}</option><option value="custom">{fa ? 'ابعاد سفارشی' : 'Custom size'}</option></select></label>
+        <label class="order-field" id="posterOrientationField"><span>{fa ? 'جهت پوستر' : 'Poster orientation'} *</span><select name="posterOrientation" id="posterOrientation"><option value="vertical">{fa ? 'عمودی' : 'Portrait'}</option><option value="horizontal">{fa ? 'افقی' : 'Landscape'}</option></select></label>
       </div>
       <div id="videoFormat" class="order-grid hidden">
         <label class="order-field"><span>{fa ? 'جهت ویدئو' : 'Video orientation'} *</span><select name="videoFormat" id="videoFormatSelect"><option value="vertical">{fa ? 'عمودی · ۹:۱۶' : 'Vertical · 9:16'}</option><option value="horizontal">{fa ? 'افقی · ۱۶:۹' : 'Horizontal · 16:9'}</option><option value="square">{fa ? 'مربعی · ۱:۱' : 'Square · 1:1'}</option><option value="custom">{fa ? 'نسبت ابعاد سفارشی' : 'Custom aspect ratio'}</option></select></label>
@@ -54,6 +55,8 @@ if (form) {
   const poster = form.querySelector<HTMLElement>('#posterFormat')!;
   const video = form.querySelector<HTMLElement>('#videoFormat')!;
   const posterSize = form.querySelector<HTMLSelectElement>('#posterSize')!;
+  const posterOrientation = form.querySelector<HTMLSelectElement>('#posterOrientation')!;
+  const posterOrientationField = form.querySelector<HTMLElement>('#posterOrientationField')!;
   const videoSize = form.querySelector<HTMLSelectElement>('#videoFormatSelect')!;
   const dimensions = form.querySelector<HTMLElement>('#customDimensions')!;
   const width = form.querySelector<HTMLInputElement>('#orderWidth')!;
@@ -72,6 +75,7 @@ if (form) {
     poster.classList.toggle('hidden', !isPoster);
     video.classList.toggle('hidden', isPoster);
     const custom = isPoster ? posterSize.value === 'custom' : videoSize.value === 'custom';
+    posterOrientationField.classList.toggle('hidden', !isPoster || posterSize.value === 'square' || custom);
     dimensions.classList.toggle('hidden', !custom);
     width.required = height.required = custom;
     unit.required = custom;
@@ -92,7 +96,7 @@ if (form) {
     const isPoster = type.value === 'poster';
     const custom = isPoster ? posterSize.value === 'custom' : videoSize.value === 'custom';
     const formatKind = isPoster ? 'poster' : 'aspect';
-    const formatValue = isPoster ? posterSize.value : videoSize.value;
+    const formatValue = isPoster ? (['square','custom'].includes(posterSize.value) ? posterSize.value : posterSize.value + '-' + posterOrientation.value) : videoSize.value;
     const phoneDigits = String(values.get('phone') || '').replace(/\D/g,'');
     if (!/^9\d{9}$/.test(phoneDigits)) {
       show(fa ? 'شماره باید دقیقاً ۱۰ رقم و با ۹ شروع شود.' : 'Enter exactly 10 digits starting with 9.', 'error');
