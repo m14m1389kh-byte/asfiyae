@@ -901,7 +901,7 @@ async function handle(request, env) {
       const requestId = String(data.requestId || crypto.randomUUID());
       if (!/^[0-9a-f-]{36}$/i.test(requestId)) return json({ error: "invalid_request_id" }, 400, headers);
       const queue = adminGuard(env);
-      const queueLeaseMs = 60 * 60 * 1000;
+      const queueLeaseMs = 15 * 60 * 1000;
       await queue.enqueuePortfolio(requestId, Date.now(), queueLeaseMs);
       let slot = await queue.claimPortfolio(requestId, Date.now(), queueLeaseMs);
       if (!slot.acquired && slot.activeCommitSha) {
