@@ -65,7 +65,7 @@ async function createCustomerSession(userId, env) {
   await env.ORDERS_DB.prepare("INSERT INTO customer_sessions(token_hash,user_id,created_at,expires_at,last_seen_at) VALUES(?,?,?,?,?)")
     .bind(await sha256(token),userId,now.toISOString(),expires.toISOString(),now.toISOString()).run();
   const user = await env.ORDERS_DB.prepare("SELECT id,email,display_name,created_at FROM customer_users WHERE id = ?").bind(userId).first();
-  return { token, user, maxAge: SESSION_SECONDS };
+  return { token, user: { id: user.id, email: user.email, displayName: user.display_name, createdAt: user.created_at }, maxAge: SESSION_SECONDS };
 }
 export async function customerSession(request, env) {
   const token = cookieToken(request);
