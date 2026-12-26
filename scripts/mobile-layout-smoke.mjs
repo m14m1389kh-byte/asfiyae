@@ -222,9 +222,14 @@ async function inspectPage(path, width) {
   if (path.endsWith('/works/')) {
     await page.locator('[data-cat]').first().click();
     assert.equal(await page.locator('[data-cat]').first().getAttribute('aria-pressed'), 'true', path + ' filter did not respond to tap');
-    await page.locator('.pf-open').first().click();
-    assert.equal(await page.locator('.pf-viewer').evaluate((element) => element.open), true, path + ' portfolio viewer did not open on touch');
-    await page.locator('[data-pf-close]').click();
+    const work = page.locator('.pf-open').first();
+    if (await work.count()) {
+      await work.click();
+      assert.equal(await page.locator('.pf-viewer').evaluate((element) => element.open), true, path + ' portfolio viewer did not open on touch');
+      await page.locator('[data-pf-close]').click();
+    } else {
+      assert.equal(await page.locator('.pf-empty').isVisible(), true, path + ' empty portfolio should show its no-works state');
+    }
   }
 
   if (pageErrors.length) throw new Error(path + ' page errors: ' + pageErrors.join(' | '));
