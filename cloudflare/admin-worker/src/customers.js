@@ -1,17 +1,20 @@
 import { passwordHash, verifyPasswordHash } from "./security-crypto.js";
 
 const SESSION_SECONDS = 60 * 60 * 24 * 30;
-const EMAIL_RE = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const nowIso = () => new Date().toISOString();
-const cleanText = (value, max) => String(value || "").trim().replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g, "").slice(0, max);
+const cleanText = (value, max) => String(value || "").trim().replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").slice(0, max);
 const randomId = () => crypto.randomUUID();
 async function sha256(value) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return [...new Uint8Array(bytes)].map(x => x.toString(16).padStart(2, "0")).join("");
 }
 function cookieToken(request) {
+  const authorization = request.headers.get("authorization") || "";
+  const bearer = authorization.match(/^Bearer ([a-f0-9]{64})$/i);
+  if (bearer) return bearer[1];
   const raw = request.headers.get("cookie") || "";
-  const match = raw.match(/(?:^|;\\s*)asfiyae_customer=([A-Za-z0-9_-]{40,100})(?:;|$)/);
+  const match = raw.match(/(?:^|;\s*)asfiyae_customer=([A-Za-z0-9_-]{40,100})(?:;|$)/);
   return match ? match[1] : "";
 }
 export function customerCookie(token, maxAge = SESSION_SECONDS) {
