@@ -558,19 +558,25 @@ html.lab-done :is(.lab, .skel-home) { display: none; }
   -webkit-backdrop-filter: var(--frost-blur); backdrop-filter: var(--frost-blur);
 }
 :root body :is(.icon-btn, .search-trigger, .drawer-search, .drawer-link:not([aria-current]), .pf-nav):hover { color: var(--primary); }
-/* حرکت: شروع و پایان نرم، کمی جلو زدن و برگشتن (دنباله‌روی)، فشرده شدن هنگام فشار (آمادگی) */
-:is(.btn, .icon-btn, .search-trigger, .drawer-search, .drawer-link, .pf-tabs button, .pf-fav, .pf-nav, .lab-skip, .to-top, .ftr-social li > :is(a, button)):not(.as-launch) {
-  transition: translate 3.3s var(--springy), scale 3.3s var(--springy), transform 3.3s var(--springy), filter .25s ease-out, box-shadow .35s ease-out, background-color .25s, color .25s;
+/* تعامل ساده: بدون کشش، فشردگی فنری یا بالا پریدن؛ فقط بازخورد کوتاه کلیک */
+:is(.btn, .icon-btn, .search-trigger, .drawer-search, .drawer-link, .pf-tabs button, .pf-fav, .pf-nav, .lab-skip, .to-top, .ftr-social li > :is(a, button)) {
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease, transform .12s ease, opacity .16s ease;
 }
-:is(.btn, .icon-btn, .search-trigger, .pf-tabs button, .pf-fav, .pf-nav, .lab-skip, .to-top):not(.as-launch):active { scale: 1.0105 .985; transition-duration: .6s; transition-timing-function: ease-out; }
-:is(.drawer-search, .drawer-link):active { scale: 1.003 .9925; transition-duration: .6s; }
-/* بالا آمدن زیر نشانگر: بسیار کم */
-:root body :is(.btn:not(.as-launch), .to-top, .ftr nav a, .ftr-grid > div > a, .ftr .ftr-social li > :is(a, button)):hover { transform: translateY(-.35px); }
-:root body .pf-fav:hover { transform: scale(1.015); }
+:is(.btn, .icon-btn, .search-trigger, .drawer-search, .drawer-link, .pf-tabs button, .pf-fav, .pf-nav, .lab-skip, .to-top, .ftr-social li > :is(a, button)):active {
+  transform: scale(.985);
+}
+:root body :is(.btn:not(.as-launch), .to-top, .ftr nav a, .ftr-grid > div > a, .ftr .ftr-social li > :is(a, button)):hover { transform: none; }
+:root body .pf-fav:hover { transform: none; }
+/* کارت‌ها در حالت hover جابه‌جا یا بزرگ نمی‌شوند و سایه‌شان روی کنترل‌های مجاور نمی‌افتد. */
+:root body :is(.soc-card, .ab-card, .ab-nums li, .pf-open):hover {
+  transform: none !important;
+  box-shadow: none !important;
+}
+:root body .pf-open:hover .pf-media,
+:root body .pf-open:hover img { transform: none !important; box-shadow: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  :is(.btn, .icon-btn, .search-trigger, .drawer-search, .drawer-link, .pf-tabs button, .pf-fav, .pf-nav, .lab-skip, .to-top) { transition: none !important; scale: none !important; }
+  :is(.btn, .icon-btn, .search-trigger, .drawer-search, .drawer-link, .pf-tabs button, .pf-fav, .pf-nav, .lab-skip, .to-top) { transition: none !important; }
 }
-
 /* ---------- دستیار اصفیاء ---------- */
 /* اندازه‌ی دکمه‌ی شناور با اندازه‌ی نمایشگر: حدود ۵۲ پیکسل در گوشی تا ۸۰ در نمایشگر بزرگ */
 :root { --as-size: clamp(3.25rem, 2.25rem + 4.5vmin, 5rem); }
@@ -578,7 +584,7 @@ html.lab-done :is(.lab, .skel-home) { display: none; }
 .as { --ease: cubic-bezier(.22, 1, .36, 1); --spring: cubic-bezier(.34, 1.45, .5, 1); }
 .as svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-:root body .as-launch { position: fixed; z-index: 60; inset-inline-end: max(1.75rem, env(safe-area-inset-right)); bottom: max(1.75rem, env(safe-area-inset-bottom)); display: grid; place-items: center; width: var(--as-size); height: var(--as-size); padding: 0; border: 1px solid rgb(255 255 255 / .55); box-shadow: 0 12px 30px -8px rgb(2 6 23 / .4), inset 0 1.5px 1px rgb(255 255 255 / .55), inset 0 0 16px rgb(255 255 255 / .14); transform-origin: 50% 100%; transition: transform .4s var(--spring), filter .3s, opacity .4s, visibility .4s; animation: as-pop .7s var(--spring), bot-hop 5s infinite; }
+:root body .as-launch { position: fixed; z-index: 60; inset-inline-end: max(1.75rem, env(safe-area-inset-right)); bottom: max(1.75rem, env(safe-area-inset-bottom)); display: grid; place-items: center; width: var(--as-size); height: var(--as-size); padding: 0; border: 1px solid rgb(255 255 255 / .55); box-shadow: 0 12px 30px -8px rgb(2 6 23 / .4), inset 0 1.5px 1px rgb(255 255 255 / .55), inset 0 0 16px rgb(255 255 255 / .14); transform-origin: 50% 100%; transition: transform .14s ease, filter .14s ease, opacity .14s ease, visibility .14s ease; animation: as-pop .18s ease-out; }
 .as-launch svg { grid-area: 1 / 1; transition: transform .5s var(--spring), opacity .3s, visibility .3s; }
 .as-launch .as-x { opacity: 0; transform: rotate(-90deg) scale(.4); }
 .as.is-open .as-robot { visibility: hidden; opacity: 0; transform: rotate(90deg) scale(.4); }
@@ -589,9 +595,8 @@ html.lab-done :is(.lab, .skel-home) { display: none; }
 .as-online { position: absolute; top: 0; right: 0; width: calc(var(--as-size) * .267); height: calc(var(--as-size) * .267); border: 2px solid #fff; border-radius: 50%; background: #2bff88; box-shadow: 0 0 9px 2px rgb(43 255 136 / .85); pointer-events: none; transition: opacity .3s, visibility .3s; }
 .as.is-open .as-online { opacity: 0; visibility: hidden; }
 .as.is-open .as-x { opacity: 1; transform: none; }
-/* همان دکمه‌ی اصلی سایت (گرادیان و برق شیشه)؛ برای جلب توجه فقط موج و پرش دارد */
-.as-launch::before, .as-launch::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--primary); border-radius: inherit; opacity: 0; animation: as-ping 2.4s ease-out infinite; pointer-events: none; }
-.as-launch::after { animation-delay: 1.2s; }
+/* دکمه‌ی شناور با ورود کوتاه و ساده */
+.as-launch::before, .as-launch::after { content: none; }
 .as.is-open .as-launch { translate: none !important; scale: none !important; }
 .as.is-open .as-launch::before, .as.is-open .as-launch::after { animation: none; }
 /* هنگام لودینگ و گالری ورودی دیده نمی‌شود تا چیزی را نپوشاند */
