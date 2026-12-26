@@ -63,6 +63,7 @@ export class SecurityGuard extends DurableObject {
       for (const block of legacyBlocks) this.ctx.storage.sql.exec("UPDATE blocks SET blocked_until = ? WHERE ip_hash = ? AND blocked_until IS NULL", getBlockUntil(block.blocked_at), block.ip_hash);
       this.ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
       this.ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS admins (email TEXT PRIMARY KEY, password_hash TEXT, permissions TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)");
+      this.ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS portfolio_queue (ticket INTEGER PRIMARY KEY AUTOINCREMENT, request_id TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL, status TEXT NOT NULL, commit_sha TEXT, lease_until INTEGER NOT NULL)");
       const alarm = await this.ctx.storage.getAlarm();
       if (alarm === null) await this.ctx.storage.setAlarm(Date.now() + 24 * 60 * 60 * 1000);
     });
@@ -75,6 +76,40 @@ export class SecurityGuard extends DurableObject {
       now - 30 * 24 * 60 * 60 * 1000
     );
     await this.ctx.storage.setAlarm(now + 24 * 60 * 60 * 1000);
+  }
+  async enqueuePortfolio(requestId, now, leaseMs) {
+    this.ctx.storage.sql.exec("INSERT OR IGNORE INTO portfolio_queue(request_id, created_at, status, commit_sha, lease_until) VALUES(?, ?, 'queued', NULL, ?)", requestId, now, now + leaseMs);
+    this.ctx.storage.sql.exec("UPDATE portfolio_queue SET lease_until = ? WHERE request_id = ? AND status = 'queued'", now + leaseMs, requestId);
+    return true;
+  }
+  async claimPortfolio(requestId, now, leaseMs) {
+    this.ctx.storage.sql.exec("DELETE FROM portfolio_queue WHERE (status = 'queued' OR (status = 'active' AND commit_sha IS NULL)) AND lease_until <= ?", now);
+    const first = this.ctx.storage.sql.exec("SELECT ticket, request_id AS requestId, status, commit_sha AS commitSha FROM portfolio_queue ORDER BY ticket LIMIT 1").toArray()[0];
+    if (!first) return { acquired: false, position: 0, activeRequestId: null, activeCommitSha: null };
+    const position = this.ctx.storage.sql.exec("SELECT COUNT(*) AS count FROM portfolio_queue WHERE ticket <= (SELECT ticket FROM portfolio_queue WHERE request_id = ?)", requestId).one().count;
+    if (first.requestId !== requestId) return { acquired: false, position: position || 2, activeRequestId: first.requestId, activeCommitSha: first.commitSha || null };
+    if (first.status === "active") {
+      if (!first.commitSha) this.ctx.storage.sql.exec("UPDATE portfolio_queue SET lease_until = ? WHERE request_id = ?", now + leaseMs, requestId);
+      return { acquired: false, position: 1, activeRequestId: first.requestId, activeCommitSha: first.commitSha || null };
+    }
+    this.ctx.storage.sql.exec("UPDATE portfolio_queue SET status = 'active', lease_until = ? WHERE request_id = ? AND status = 'queued'", now + leaseMs, requestId);
+    return { acquired: true, position: 1, activeRequestId: requestId, activeCommitSha: null };
+  }
+  async setPortfolioCommit(requestId, commitSha, now) {
+    this.ctx.storage.sql.exec("UPDATE portfolio_queue SET commit_sha = ?, lease_until = ? WHERE request_id = ? AND status = 'active'", commitSha, now + 60 * 60 * 1000, requestId);
+    return true;
+  }
+  async touchPortfolio(requestId, now, leaseMs) {
+    this.ctx.storage.sql.exec("UPDATE portfolio_queue SET lease_until = ? WHERE request_id = ? AND commit_sha IS NULL", now + leaseMs, requestId);
+    return true;
+  }
+  async releasePortfolio(requestId) {
+    this.ctx.storage.sql.exec("DELETE FROM portfolio_queue WHERE request_id = ?", requestId);
+    return true;
+  }
+  async releasePortfolioByCommit(commitSha) {
+    this.ctx.storage.sql.exec("DELETE FROM portfolio_queue WHERE commit_sha = ?", commitSha);
+    return true;
   }
   async getBlock(ipHash) {
     return this.ctx.storage.sql.exec("SELECT ip_hash, ip, reason, blocked_at AS blockedAt, blocked_until AS blockedUntil FROM blocks WHERE ip_hash = ? AND blocked_until > ?", ipHash, Date.now()).toArray()[0] || null;
@@ -478,6 +513,18 @@ async function githubApi(env, path, options = {}) {
   }
   return data;
 }
+async function getPortfolioPublishState(env, sha) {
+  const ownerRepo = "/repos/" + env.GITHUB_OWNER + "/" + env.GITHUB_REPO;
+  const head = await githubApi(env, ownerRepo + "/git/ref/heads/" + encodeURIComponent(env.GITHUB_BRANCH || "main"));
+  if (head.object.sha !== sha) return { state: "superseded", commitSha: sha, supersededBy: head.object.sha };
+  const workflow = await githubApi(env, ownerRepo + "/actions/workflows/pages.yml/runs?head_sha=" + sha + "&per_page=5");
+  const runs = Array.isArray(workflow.workflow_runs) ? workflow.workflow_runs : [];
+  const run = runs.find(item => item.head_sha === sha);
+  if (!run) return { state: "queued", commitSha: sha };
+  if (run.status !== "completed") return { state: "publishing", commitSha: sha, runUrl: run.html_url };
+  if (run.conclusion === "success") return { state: "published", commitSha: sha, runUrl: run.html_url };
+  return { state: "failed", commitSha: sha, conclusion: run.conclusion || "unknown", runUrl: run.html_url };
+}
 async function handle(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -796,18 +843,18 @@ async function handle(request, env) {
     if (path === "/api/publish-status" && request.method === "GET") {
       if (!permitted("content:read")) return json({ error: "forbidden" }, 403, headers);
       const sha = url.searchParams.get("sha") || "";
+      const requestId = url.searchParams.get("requestId") || "";
       if (!/^[a-f0-9]{40}$/.test(sha)) return json({ error: "invalid_commit_sha" }, 400, headers);
+      if (requestId && !/^[0-9a-f-]{36}$/i.test(requestId)) return json({ error: "invalid_request_id" }, 400, headers);
       try {
-        const ownerRepo = "/repos/" + env.GITHUB_OWNER + "/" + env.GITHUB_REPO;
-        const head = await githubApi(env, ownerRepo + "/git/ref/heads/" + encodeURIComponent(env.GITHUB_BRANCH || "main"));
-        if (head.object.sha !== sha) return json({ state: "superseded", commitSha: sha, supersededBy: head.object.sha }, 200, headers);
-        const workflow = await githubApi(env, ownerRepo + "/actions/workflows/pages.yml/runs?head_sha=" + sha + "&per_page=5");
-        const runs = Array.isArray(workflow.workflow_runs) ? workflow.workflow_runs : [];
-        const run = runs.find(item => item.head_sha === sha);
-        if (!run) return json({ state: "queued", commitSha: sha }, 200, headers);
-        if (run.status !== "completed") return json({ state: "publishing", commitSha: sha, runUrl: run.html_url }, 200, headers);
-        if (run.conclusion === "success") return json({ state: "published", commitSha: sha, runUrl: run.html_url }, 200, headers);
-        return json({ state: "failed", commitSha: sha, conclusion: run.conclusion || "unknown", runUrl: run.html_url }, 200, headers);
+        const state = await getPortfolioPublishState(env, sha);
+        const queue = adminGuard(env);
+        if (state.state === "superseded" && requestId) await queue.setPortfolioCommit(requestId, state.supersededBy, Date.now());
+        else if (state.state === "published" || state.state === "failed") {
+          if (requestId) await queue.releasePortfolio(requestId);
+          else await queue.releasePortfolioByCommit(sha);
+        } else if (requestId) await queue.touchPortfolio(requestId, Date.now(), 60 * 60 * 1000);
+        return json(state, 200, headers);
       } catch (error) {
         console.error("ASFIYAE_PUBLISH_STATUS_FAILED", String(error.message || "unknown"));
         return json({ error: "publish_status_unavailable" }, 502, headers);
@@ -845,6 +892,26 @@ async function handle(request, env) {
       if (image && !desiredInput.some(project => String(project.slug || project.id || "").toLowerCase() === image.slug && project.cover === image.path)) {
         return json({ error: "image_project_mismatch" }, 400, headers);
       }
+      const requestId = String(data.requestId || "");
+      if (!/^[0-9a-f-]{36}$/i.test(requestId)) return json({ error: "invalid_request_id" }, 400, headers);
+      const queue = adminGuard(env);
+      const queueLeaseMs = 60 * 60 * 1000;
+      await queue.enqueuePortfolio(requestId, Date.now(), queueLeaseMs);
+      let slot = await queue.claimPortfolio(requestId, Date.now(), queueLeaseMs);
+      if (!slot.acquired && slot.activeCommitSha) {
+        try {
+          const previousState = await getPortfolioPublishState(env, slot.activeCommitSha);
+          if (previousState.state === "superseded") await queue.setPortfolioCommit(slot.activeRequestId, previousState.supersededBy, Date.now());
+          else if (previousState.state === "published" || previousState.state === "failed") await queue.releasePortfolio(slot.activeRequestId);
+        } catch {}
+        slot = await queue.claimPortfolio(requestId, Date.now(), queueLeaseMs);
+      }
+      if (!slot.acquired) {
+        if (slot.activeRequestId === requestId && slot.activeCommitSha) return json({ ok: true, count: (await readProjects(env)).projects.length, commitSha: slot.activeCommitSha, requestId, publication: "queued" }, 202, headers);
+        return json({ error: "portfolio_queued", position: slot.position }, 409, headers);
+      }
+      let keepQueueLock = false;
+      try {
       for (let attempt = 0; attempt < 4; attempt++) {
         const head = await githubApi(env, "/repos/" + env.GITHUB_OWNER + "/" + env.GITHUB_REPO + "/git/ref/heads/" + encodeURIComponent(env.GITHUB_BRANCH || "main"));
         const parentSha = head.object.sha;
@@ -870,13 +937,15 @@ async function handle(request, env) {
         }
         try {
           const commitSha = await createPortfolioCommit({ owner: env.GITHUB_OWNER, repo: env.GITHUB_REPO, branch: env.GITHUB_BRANCH || "main", token: env.GITHUB_TOKEN, parentSha, message: "Publish portfolio changes", files });
+          keepQueueLock = true;
+          await queue.setPortfolioCommit(requestId, commitSha, Date.now());
           try {
             await recordSecurityEvent(env, "portfolio_transaction_committed", ip, {
               count: projects.length, added: actual.added.length, updated: actual.changed.length,
               removed: actual.removed.length, mediaUploaded: !!image
             });
           } catch (error) { console.error("ASFIYAE_PORTFOLIO_AUDIT_WRITE_FAILED", await digestHex(ip)); }
-          return json({ ok: true, count: projects.length, commitSha, publication: "queued" }, 202, headers);
+          return json({ ok: true, count: projects.length, commitSha, requestId, publication: "queued" }, 202, headers);
         } catch (error) {
           if (error.message === "github_ref_conflict" && attempt < 3) continue;
           if (error.message === "github_ref_conflict") return json({ error: "project_conflict" }, 409, headers);
@@ -884,6 +953,9 @@ async function handle(request, env) {
         }
       }
       return json({ error: "project_conflict" }, 409, headers);
+      } finally {
+        if (!keepQueueLock) await queue.releasePortfolio(requestId);
+      }
     }
     if (path === "/api/projects" && request.method === "GET") {
       if (!permitted("content:read")) return json({ error: "forbidden" }, 403, headers);
