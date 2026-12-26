@@ -143,6 +143,4 @@ A passing static test suite does not establish that penetration testing has been
 
 ## 8. Authentication preservation statement
 
-## 8. Authentication preservation statement
-
 This audit does not alter the login stages, credential fields, administrator allowlist, password hash format, password iteration count, session token format, session duration, or lockout thresholds. The current login flow remains the required shared credentials → allowlisted email → personal password sequence.
