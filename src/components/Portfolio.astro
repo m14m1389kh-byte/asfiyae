@@ -7,8 +7,7 @@ const { lang, mode } = Astro.props as { lang: Lang; mode: 'home' | 'works' | 'fa
 const fa = lang === 'fa';
 const t = ui[lang];
 const pick = (v: any) => v?.[lang] ?? v ?? '';
-// تعداد کارت‌های موقت هر بخش و سقف نمایش در صفحه اصلی
-const SAMPLES: Record<string, number> = { vertical: 4, horizontal: 3, poster: 6 };
+// سقف نمایش هر دسته در صفحه اصلی
 const LIMIT: Record<string, number> = { vertical: 4, horizontal: 3, poster: 6 };
 
 let order = 0;
@@ -17,8 +16,7 @@ const groups = categories.map((c) => ({
   title: c.title[lang],
   sections: (c.children.length ? c.children : [null]).map((s) => {
     const shape = s?.id ?? 'poster';
-    // نمونه‌های آزمایشی هیچ‌وقت اثر واقعی محسوب نمی‌شوند. جایگزین‌های نمایشی
-    // فقط وقتی ساخته می‌شوند که در همین دسته و همین اندازه هیچ اثر واقعی وجود نداشته باشد.
+    // فقط آثار واقعی ثبت‌شده نمایش داده می‌شوند؛ حذف آخرین اثر نباید کارت آزمایشی بسازد.
     const real = (projects as any[]).filter((p) =>
       p.category === c.id &&
       (!s || p.orientation === s.id) &&
@@ -26,23 +24,14 @@ const groups = categories.map((c) => ({
       p.sample !== true &&
       p.status !== 'sample'
     );
-    const list = real.length > 0
-      ? real.map((p) => ({
-          id: String(p.slug ?? p.id),
-          title: pick(p.title),
-          text: pick(p.description),
-          cover: p.cover ? asset(p.cover) : '',
-          media: p.videoUrl ?? (p.media?.[0] ? asset(p.media[0]) : p.cover ? asset(p.cover) : ''),
-          sample: false,
-        }))
-      : Array.from({ length: SAMPLES[shape] }, (_, i) => ({
-          id: `sample-${c.id}-${shape}-${i + 1}`,
-          title: `${c.title[lang]} ${fa ? 'نمونه' : 'sample'} ${(i + 1).toLocaleString(fa ? 'fa-IR' : 'en-US')}`,
-          text: t.placeholderText,
-          cover: '',
-          media: '',
-          sample: true,
-        }));
+    const list = real.map((p) => ({
+      id: String(p.slug ?? p.id),
+      title: pick(p.title),
+      text: pick(p.description),
+      cover: p.cover ? asset(p.cover) : '',
+      media: p.videoUrl ?? (p.media?.[0] ? asset(p.media[0]) : p.cover ? asset(p.cover) : ''),
+      sample: false,
+    }));
     return {
       tag: s?.id ?? '',
       shape,
@@ -55,6 +44,7 @@ const Heading = mode === 'home' ? 'h2' : 'h1';
 const title = mode === 'favorites' ? t.favorites : t.works;
 // در صفحه‌ی خود نمونه‌کارها عنوان صفحه h1 است، پس عنوان بخش‌ها h2 می‌شود (ظاهر یکسان)
 const Sub = mode === 'home' ? 'h3' : 'h2';
+const hasVisibleItems = groups.some((g, i) => (mode !== 'home' || i === 0) && g.sections.some((s) => s.items.length > 0));
 ---
 <section class="pf" id="portfolio" data-pf={mode} aria-labelledby="pf-title">
   <div class="wrap">
@@ -79,9 +69,9 @@ const Sub = mode === 'home' ? 'h3' : 'h2';
     )}
 
     {groups.map((g, gi) => (
-      <div class="pf-group" data-group={g.id} data-title={g.title} hidden={mode === 'favorites' || (mode === 'home' && gi > 0)}>
+      <div class="pf-group" data-group={g.id} data-title={g.title} hidden={mode === 'favorites' || (mode === 'home' && gi > 0) || !g.sections.some((section) => section.items.length > 0)}>
         {g.sections.map((s) => (
-          <div class="pf-section" data-section={s.tag} hidden={mode === 'favorites'}>
+          <div class="pf-section" data-section={s.tag} hidden={mode === 'favorites' || s.items.length === 0}>
             <Sub class="pf-sub">{g.title}{s.title && <span>{s.title}</span>}</Sub>
             <ul class={`pf-grid pf-${s.shape}`}>
               {s.items.map((w) => (
@@ -128,6 +118,7 @@ const Sub = mode === 'home' ? 'h3' : 'h2';
       </div>
     ))}
 
+    {mode !== 'favorites' && <p class="pf-empty" hidden={hasVisibleItems}>{t.noWorks}</p>}
     {mode === 'favorites' && <p class="pf-empty">{fa ? 'هنوز اثری نشان نکرده‌اید. روی قلب هر اثر بزنید.' : 'Nothing saved yet. Tap the heart on any work.'}</p>}
     {mode !== 'works' && <p class="pf-more"><a class="btn" data-more href={url(lang, 'works/')}>{fa ? 'مشاهده بیشتر' : 'View more'}</a></p>}
   </div>
