@@ -34,7 +34,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes clamav clamav-freshclam
-          sudo freshclam
+          sudo systemctl stop clamav-freshclam.service || true
+          sudo freshclam --stdout
           clamscan --recursive --infected --no-summary public/media/portfolio
       - name: Build site for the GitHub Pages project URL
         env:
