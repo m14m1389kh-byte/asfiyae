@@ -32,7 +32,7 @@ if (origin && index) {
     },
     { '@type': 'WebSite', '@id': website, url: abs(url('fa')), name: brand('fa'), alternateName: brand('en'), inLanguage: ['fa', 'en'], publisher: { '@id': org } },
     {
-      '@type': page === 'about' ? 'AboutPage' : page === 'contact' ? 'ContactPage' : page === 'works' && !work ? 'CollectionPage' : 'WebPage',
+      '@type': page === 'about' ? 'AboutPage' : page === 'contact' || page === 'order' ? 'ContactPage' : page === 'works' && !work ? 'CollectionPage' : 'WebPage',
       '@id': `${canonical}#webpage`, url: canonical, name: title, description, inLanguage: lang, isPartOf: { '@id': website },
       primaryImageOfPage: { '@type': 'ImageObject', url: share, name: title, caption: description },
     },

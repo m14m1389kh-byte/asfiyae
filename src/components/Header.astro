@@ -17,6 +17,7 @@ const nav = [
   { id: 'about', label: t.about, icon: 'about' },
   { id: 'social', label: t.social, icon: 'social' },
   { id: 'contact', label: t.contact, icon: 'contact' },
+  { id: 'order', label: t.order, icon: 'contact' }, 
 ] as const;
 const current = (id: string) => (page === id ? 'page' : undefined);
 ---
@@ -38,7 +39,7 @@ const current = (id: string) => (page === id ? 'page' : undefined);
           <Icon name="search" /><span>{t.search}</span>
         </button>
         <a class="icon-btn lang" href={otherUrl} hreflang={other} lang={other} aria-label={`${t.switchShort} – ${t.switchLang}`} title={t.switchLang}>{t.switchShort}</a>
-        <a class="btn cta-top" href={url(lang, 'contact/')}>{t.contact}</a>
+        <a class="btn cta-top" href={url(lang, 'order/')}>{t.order}</a>
       </div>
     </div>
   </div>
@@ -75,7 +76,7 @@ const current = (id: string) => (page === id ? 'page' : undefined);
       </nav>
     </div>
     <div class="drawer-foot">
-      <a class="btn" href={url(lang, 'contact/')}>{t.contact}</a>
+      <a class="btn" href={url(lang, 'order/')}>{t.order}</a>
       <a class="btn btn-ghost" href={otherUrl} hreflang={other} lang={other}><Icon name="globe" />{t.switchLang}</a>
     </div>
   </div>

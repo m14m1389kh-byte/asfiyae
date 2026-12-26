@@ -4,6 +4,7 @@ import { BLOCK_DURATION_MS, getBlockUntil, getDurationUntil, isBlockActive, isPe
 import { applyProjectChanges, cleanProjects, getProjectChanges } from "./project-policy.js";
 import { makePortfolioCommitFiles, validatePortfolioImage } from "./portfolio-transaction.js";
 import { createPortfolioCommit } from "./github-git.js";
+import { createOrder, listOrders, updateOrder, deleteOrder } from "./orders.js";
 
 const API = "https://api.github.com";
 const COOKIE = "asfiyae_admin";
@@ -255,7 +256,7 @@ async function verifyAdminPassword(password, env, auth) {
   await auth.putValue("password-hash", await passwordHash(password));
   return true;
 }
-const ALL_PERMISSIONS = ["content:read","content:create","content:update","content:delete","media:upload","media:delete","security:read","security:unblock","sessions:read","sessions:revoke","assistant:knowledge","site:theme"];
+const ALL_PERMISSIONS = ["content:read","content:create","content:update","content:delete","media:upload","media:delete","security:read","security:unblock","sessions:read","sessions:revoke","assistant:knowledge","site:theme","orders:read","orders:update","orders:delete"];
 const THEME_DEFAULTS = {
   light: { primary: "#2563eb", primaryHover: "#1d4ed8", primarySoft: "#eff6ff", bg: "#ffffff", surface: "#ffffff", subtle: "#f8fafc", border: "#e5e7eb", text: "#0f172a", muted: "#5b6678" },
   dark: { primary: "#3b82f6", primaryHover: "#60a5fa", primarySoft: "#0d1b36", bg: "#05070d", surface: "#090d17", subtle: "#0e1422", border: "#1d2638", text: "#f1f5f9", muted: "#9aa6ba" }
@@ -285,6 +286,7 @@ function parsePermissions(value) {
   if (["content:create","content:update","content:delete"].some(item => permissions.has(item))) permissions.add("content:read");
   if (permissions.has("security:unblock")) permissions.add("security:read");
   if (permissions.has("sessions:revoke")) permissions.add("sessions:read");
+  if (["orders:update","orders:delete"].some(item => permissions.has(item))) permissions.add("orders:read");
   return [...permissions];
 }
 async function ensurePrimaryAdmin(auth, env) {
@@ -540,6 +542,25 @@ async function handle(request, env) {
   const activeBlock = await blockedState(ip, env);
   if (activeBlock) return blockedResponse(headers, activeBlock);
   if (path === "/api/health" && request.method === "GET") return json({ ok: true }, 200, headers);
+  if (path === "/api/orders" && request.method === "POST") {
+    const bounded = await boundedRequest(request, 16 * 1024);
+    if (!bounded) return json({ error: "request_too_large" }, 413, headers);
+    if (!hasJsonContentType(bounded)) return json({ error: "unsupported_media_type" }, 415, headers);
+    let data;
+    try { data = await bounded.json(); } catch { return json({ error: "invalid_request" }, 400, headers); }
+    if (data && typeof data.website === "string" && data.website.trim()) return json({ ok: true, orderId: "" }, 202, headers);
+    try {
+      const created = await createOrder(data, ip, env);
+      return json({ ok: true, orderId: created.id, createdAt: created.createdAt }, 201, headers);
+    } catch (error) {
+      const code = String(error && error.message || "");
+      if (code === "rate_limited") return json({ error: code }, 429, headers);
+      if (code === "orders_unavailable") return json({ error: code }, 503, headers);
+      if (code.startsWith("invalid_") || code === "privacy_required") return json({ error: code }, 400, headers);
+      console.error("ASFIYAE_ORDER_CREATE_FAILED", code || "unknown");
+      return json({ error: "order_submission_failed" }, 500, headers);
+    }
+  }
   // Published assistant knowledge is read-only to visitors; only an authenticated administrator can replace it.
   if (path === "/api/assistant/knowledge" && request.method === "GET") {
     const markdown = await env.SECURITY_KV.get("assistant:knowledge");
@@ -628,6 +649,33 @@ async function handle(request, env) {
     return json({ email: admin.email, primary: admin.email === primaryEmail, permissions: admin.email === primaryEmail ? ALL_PERMISSIONS : admin.permissions }, 200, headers);
   }
   try {
+    if (path === "/api/orders" && request.method === "GET") {
+      if (!permitted("orders:read")) return json({ error: "forbidden" }, 403, headers);
+      try { return json(await listOrders(env), 200, headers); }
+      catch { return json({ error: "orders_unavailable" }, 503, headers); }
+    }
+    const orderMatch = path.match(/^\/api\/orders\/([a-f0-9-]{36})$/i);
+    if (orderMatch && request.method === "PUT") {
+      if (!permitted("orders:update")) return json({ error: "forbidden" }, 403, headers);
+      const bounded = await boundedRequest(request, 8192);
+      if (!bounded || !hasJsonContentType(bounded)) return json({ error: "invalid_request" }, 400, headers);
+      let data;
+      try { data = await bounded.json(); } catch { return json({ error: "invalid_request" }, 400, headers); }
+      try { return json(await updateOrder(env, orderMatch[1], data), 200, headers); }
+      catch (error) {
+        const code = String(error && error.message || "");
+        if (code === "order_not_found") return json({ error: code }, 404, headers);
+        if (code.startsWith("invalid_")) return json({ error: code }, 400, headers);
+        return json({ error: "orders_unavailable" }, 503, headers);
+      }
+    }
+    if (orderMatch && request.method === "DELETE") {
+      if (!permitted("orders:delete")) return json({ error: "forbidden" }, 403, headers);
+      try {
+        const removed = await deleteOrder(env, orderMatch[1]);
+        return removed ? json({ ok: true }, 200, headers) : json({ error: "order_not_found" }, 404, headers);
+      } catch { return json({ error: "orders_unavailable" }, 503, headers); }
+    }
     if (path === "/api/assistant/knowledge" && request.method === "POST") {
       if (!permitted("assistant:knowledge")) return json({ error: "forbidden" }, 403, headers);
       const bounded = await boundedRequest(request, 320 * 1024);

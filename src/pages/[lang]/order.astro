@@ -1,0 +1,10 @@
+---
+import Base from '../../layouts/Base.astro';
+import OrderForm from '../../components/OrderForm.astro';
+import { langs, type Lang } from '../../utils/i18n';
+export const getStaticPaths = () => langs.map((lang) => ({ params: { lang } }));
+const lang = Astro.params.lang as Lang;
+---
+<Base lang={lang} page="order">
+  <OrderForm lang={lang} />
+</Base>
