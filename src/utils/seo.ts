@@ -35,7 +35,7 @@ export const pages: Record<string, { index: boolean; title?: Record<Lang, string
       en: 'Portfolio of ASFIYAE Media Group: video, poster and AI video work in vertical and horizontal formats.',
     },
   },
-  contact: {
+  order: {\n    index: true,\n    title: { fa: 'ثبت سفارش پروژه | گروه رسانه‌ای اصفیاء', en: 'Order a Project | ASFIYAE Media Group' },\n    description: {\n      fa: 'ثبت سفارش طراحی پوستر، تدوین و ویدئوی هوش مصنوعی در گروه رسانه‌ای اصفیاء؛ انتخاب سایز پوستر، قالب عمودی و افقی، بودجه و زمان تحویل.',\n      en: 'Request poster design, video editing or AI video from ASFIYAE Media Group. Choose poster dimensions, vertical or horizontal video format, budget and delivery date.',\n    },\n  },\n  contact: {
     index: !site.sample,
     description: {
       fa: 'راه‌های ارتباط با گروه رسانه‌ای اصفیاء برای سفارش ویدیو، پوستر و ویدیو هوش مصنوعی.',
