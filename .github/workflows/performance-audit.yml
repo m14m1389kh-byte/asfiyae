@@ -341,9 +341,22 @@ jobs:
             );
           }
           const mobile = homepage['optimized-mobile'];
+          const desktop = homepage['optimized-desktop'];
           if (mobile && typeof mobile.imageBytes === 'number' && mobile.imageBytes > 100000) {
             throw new Error('Initial mobile image transfer exceeded 100 KB; below-the-fold portfolio images may be loading too early.');
           }
+          if (!mobile || mobile.performance < 99) throw new Error('Mobile homepage Performance must remain at 99 or higher.');
+          if (!desktop || desktop.performance < 95) throw new Error('Desktop homepage Performance must remain at 95 or higher.');
+          if ([mobile, desktop].some(x => x.accessibility !== 100 || x.bestPractices !== 100 || x.seo !== 100)) {
+            throw new Error('Homepage Accessibility, Best Practices, and SEO must remain at 100.');
+          }
+          const optimizedRoutes = rows.filter(x => x.file.startsWith('optimized-'));
+          const clsFailures = optimizedRoutes.filter(x => typeof x.CLS === 'number' && x.CLS >= 0.1);
+          const lcpFailures = optimizedRoutes.filter(x => typeof x.LCP === 'number' && x.LCP >= 2500);
+          const tbtFailures = optimizedRoutes.filter(x => typeof x.TBT === 'number' && x.TBT >= 200);
+          if (clsFailures.length) throw new Error('CLS must remain below 0.1: ' + clsFailures.map(x => x.file).join(', '));
+          if (lcpFailures.length) throw new Error('LCP must remain below 2.5 seconds: ' + lcpFailures.map(x => x.file).join(', '));
+          if (tbtFailures.length) throw new Error('TBT must remain below 200 ms: ' + tbtFailures.map(x => x.file).join(', '));
           const summary={homepageMedian:homepage,routeAudits:rows.filter(x=>!/-[123]\.json$/.test(x.file)),runs:rows};
           console.log(JSON.stringify(summary,null,2));
           fs.writeFileSync('lighthouse-results/summary.json',JSON.stringify(summary,null,2));
