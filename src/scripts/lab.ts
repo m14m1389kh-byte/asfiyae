@@ -4,14 +4,27 @@ import {
   Raycaster, Scene, ShaderMaterial, SRGBColorSpace, Texture, TextureLoader, Vector2, WebGLRenderer,
 } from 'three';
 
-type Item = { title: string; meta: string; text: string; image: string; media?: string; video?: boolean; href: string };
+type Item = { id?: string; title: string; meta: string; text: string; image: string; media?: string; video?: boolean; href: string };
 
 const section = document.querySelector<HTMLElement>('[data-lab]')!;
 const stage = section.querySelector<HTMLElement>('.lab-stage')!;
 const canvas = section.querySelector<HTMLCanvasElement>('.lab-canvas')!;
 const items: Item[] = JSON.parse(section.querySelector('.lab-data')!.textContent!);
+let gallerySeed = 2166136261;
+for (const char of (section.dataset.version || items.map((item) => item.id || item.image).join('|'))) {
+  gallerySeed = Math.imul(gallerySeed ^ char.charCodeAt(0), 16777619);
+}
+const galleryRandom = () => {
+  gallerySeed += 0x6D2B79F5;
+  let value = gallerySeed;
+  value = Math.imul(value ^ (value >>> 15), value | 1);
+  value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+  return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+};
+// Stable within one published build; any project text, record, or cover change
+// changes the build seed and reshuffles the complete live project set.
 for (let i = items.length - 1; i > 0; i--) {
-  const j = Math.floor(Math.random() * (i + 1));
+  const j = Math.floor(galleryRandom() * (i + 1));
   [items[i], items[j]] = [items[j], items[i]];
 }
 const fallback = section.querySelector('.lab-fallback')!;
@@ -255,7 +268,7 @@ async function init() {
       material.uniforms.uImage.value = img.width / img.height;
       material.uniforms.uMap.value = texture;
     };
-    if (item.image) loader.load(item.image, ready);
+    if (item.image) loader.load(item.image, ready, undefined, () => ready(placeholder(item, i)));
     else ready(placeholder(item, i));
     return material;
   });
