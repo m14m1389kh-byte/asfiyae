@@ -1,4 +1,4 @@
-const API = 'https://asfiyae-admin-api.m14m1389kh.workers.dev';
+declare global { interface Window { __ASFIYAE_WORK_INDEX__?: Record<string,string> } }\nconst API = 'https://asfiyae-admin-api.m14m1389kh.workers.dev';
 const panel = document.querySelector<HTMLDialogElement>('#customerAccount');
 if (panel) {
   const fa = panel.dataset.lang === 'fa';
@@ -85,7 +85,10 @@ if (panel) {
     setLoggedIn(true);setView('overview');
     try {
       const data=await request('/api/customer/favorites');
-      localStorage.setItem('asfiyae-favorites',JSON.stringify(data.favorites));
+      let guest:string[]=[];try{const saved=JSON.parse(localStorage.getItem('asfiyae-favorites')||'[]');if(Array.isArray(saved))guest=saved.filter((id:any)=>typeof id==='string');}catch{}
+      const merged=[...new Set([...data.favorites,...guest])];
+      await Promise.all(guest.map(slug=>request('/api/customer/favorites',{method:'POST',body:JSON.stringify({slug,enabled:true})}).catch(()=>null)));
+      localStorage.setItem('asfiyae-favorites',JSON.stringify(merged));
       document.dispatchEvent(new CustomEvent('asfiyae:favorites-updated'));
       await loadOverview();
     } catch {}
