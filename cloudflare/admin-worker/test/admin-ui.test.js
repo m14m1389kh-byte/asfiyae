@@ -7,10 +7,12 @@ const root = new URL("../../../", import.meta.url);
 const adminHtml = readFileSync(new URL("public/admin/index.html", root), "utf8");
 const cspGenerator = readFileSync(new URL("scripts/generate-csp.mjs", root), "utf8");
 
-test("admin inline JavaScript parses without executing browser code", () => {
-  const scripts = [...adminHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+test("all admin inline JavaScript parses without executing browser code", () => {
+  const scripts = [...adminHtml.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
   assert.ok(scripts.length > 0, "admin inline script should exist");
-  assert.doesNotThrow(() => new Script(scripts.at(-1)[1], { filename: "public/admin/index.html" }));
+  for (const [index, script] of scripts.entries()) {
+    assert.doesNotThrow(() => new Script(script[1], { filename: "public/admin/index.html#" + index }));
+  }
 });
 
 test("GitHub Pages admin policy is generated as a restrictive CSP meta tag", () => {
@@ -108,10 +110,10 @@ test("admin security cards, nested portfolio navigation and contextual stats are
   assert.doesNotMatch(adminHtml, /if\(events\.length\)\{const latest=events\[0\]/);
 });
 
-test("portfolio edits and deletes submit a baseline for conflict-safe updates", () => {
+test("portfolio creation and deletion use conflict-safe atomic updates without an edit UI", () => {
   assert.match(adminHtml, /baseProjects:projects/);
-  assert.match(adminHtml, /const p=\{\.\.\.\(old\|\|\{\}\)/);
   assert.match(adminHtml, /project_conflict/);
+  assert.doesNotMatch(adminHtml, /data-edit|function editPortfolio|editingProject/);
 });
 
 test("portfolio cards use a non-empty localized title for image alt text", () => {
@@ -144,9 +146,10 @@ test("portfolio detail pages fall back to a non-empty title when one locale is b
   assert.match(seo, /p\.title\?\.\[lang\] \|\| p\.title\?\.fa \|\| p\.title\?\.en \|\| p\.slug/);
 });
 
-test("portfolio edit preserves existing metadata when rebuilding the editable fields", () => {
-  assert.match(adminHtml, /const p=\{\.\.\.\(old\|\|\{\}\),id:slug,slug,category:categoryValue/);
-  assert.match(adminHtml, /if\(err\.message==="project_conflict"\)await load\(\)/);
+test("portfolio creation remains add-only and refreshes after a conflict", () => {
+  assert.match(adminHtml, /const p=\\{id:slug,slug,category:categoryValue/);
+  assert.match(adminHtml, /if\\(err\\.message==="project_conflict"\\)await load\\(\\)/);
+  assert.doesNotMatch(adminHtml, /data-edit|editPortfolio|editingProject/);
 });
 
 test("portfolio mutations use one atomic Git commit and expose real Pages deployment status", () => {
@@ -176,4 +179,24 @@ test("portfolio mutations use one atomic Git commit and expose real Pages deploy
   assert.doesNotMatch(adminHtml, /api\/upload/);
   assert.doesNotMatch(adminHtml, /api\/projects.*method:"PUT"/);
   assert.doesNotMatch(adminHtml, /api\/media\?path=/);
+});
+
+
+test("assistant is initialized with the page and never blocks on its knowledge fetch", () => {
+  const component = readFileSync(new URL("src/components/Assistant.astro", root), "utf8");
+  const script = readFileSync(new URL("src/scripts/assistant.ts", root), "utf8");
+  const styles = readFileSync(new URL("src/styles/assistant.css", root), "utf8");
+  assert.match(component, /import '\.\.\/styles\/assistant\.css'/);
+  assert.match(component, /import \{ start \} from '\.\.\/scripts\/assistant'/);
+  assert.doesNotMatch(component, /import\('\.\.\/scripts\/assistant'\)/);
+  assert.match(script, /void loadKnowledge\(\)/);
+  assert.doesNotMatch(script, /document\.head\.append\(css\)|loadKnowledge\(\)\.then/);
+  assert.match(styles, /@keyframes as-open \{ from \{ opacity: 0; transform: translateY\(8px\) scale\(\.985\)/);
+});
+
+test("global controls use short press feedback without elastic scaling or hover lift", () => {
+  const styles = readFileSync(new URL("src/styles/global.css", root), "utf8");
+  assert.match(styles, /transform: scale\(\.985\)/);
+  assert.doesNotMatch(styles, /scale: 1\.0105 \.985|scale: 1\.003 \.9925|translate 3\.3s var\(--springy\)/);
+  assert.match(styles, /\.pf-open:hover img \{ transform: none !important; box-shadow: none !important; \}/);
 });
