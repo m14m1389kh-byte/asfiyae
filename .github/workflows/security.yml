@@ -31,6 +31,12 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
+      - name: Scan portfolio media for malware
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clamav clamav-freshclam
+          sudo freshclam
+          clamscan --recursive --infected --no-summary public/media/portfolio
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
       - name: Run cryptographic security regression tests
