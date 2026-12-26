@@ -44,3 +44,11 @@ CREATE TABLE IF NOT EXISTS support_messages (
 );
 CREATE INDEX IF NOT EXISTS support_threads_user_updated ON support_threads(user_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS support_messages_thread_created ON support_messages(thread_id, created_at ASC);
+
+CREATE TABLE IF NOT EXISTS customer_auth_attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  attempt_key TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK(kind IN ('login','register')),
+  attempted_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS customer_auth_attempts_key_time ON customer_auth_attempts(attempt_key,kind,attempted_at);
