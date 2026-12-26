@@ -114,6 +114,11 @@ test("portfolio edits and deletes submit a baseline for conflict-safe updates", 
   assert.match(adminHtml, /project_conflict/);
 });
 
+test("portfolio detail pages fall back to a non-empty title when one locale is blank", () => {
+  const seo = readFileSync(new URL("src/utils/seo.ts", root), "utf8");
+  assert.match(seo, /p\.title\?\.\[lang\] \|\| p\.title\?\.fa \|\| p\.title\?\.en \|\| p\.slug/);
+});
+
 test("portfolio edit preserves existing metadata when rebuilding the editable fields", () => {
   assert.match(adminHtml, /const p=\{\.\.\.\(old\|\|\{\}\),id:slug,slug,category:categoryValue/);
   assert.match(adminHtml, /if\(err\.message==="project_conflict"\)await load\(\)/);
