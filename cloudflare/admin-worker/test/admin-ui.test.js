@@ -291,6 +291,6 @@ test("project order form restricts field character sets and uses clear stacked i
   assert.match(orderForm, /replace\(\/\,\/g, ''\)/);
   assert.match(orderForm, /grid-template-columns:minmax\(0,1fr\)/);
   assert.match(orderForm, /required-mark/);
-  assert.match(orderForm, /قبول کردن ذخیره اطلاعات شخصی/);
+  assert.match(orderForm, /قبول کردن ذخیره اطلاعات شخصی/);\n  assert.match(orderForm, /اطلاعات سفارش در پایگاه داده خصوصی ذخیره می‌شود/);\n  assert.match(orderForm, /name="privacyAccepted" type="checkbox" required><span>[^<]*قبول کردن ذخیره اطلاعات شخصی[^<]*<i class="required-mark"[^>]*>\\*<\\/i>/);
   assert.doesNotMatch(orderForm, /order-privacy-note/);
 });
