@@ -249,7 +249,7 @@ test("project order form has strict Iranian phone input, required budget/deadlin
   const orderPage = readFileSync(new URL("src/pages/[lang]/order.astro", root), "utf8");
   const seo = readFileSync(new URL("src/utils/seo.ts", root), "utf8");
   const sitemap = readFileSync(new URL("src/pages/[sitemap].xml.ts", root), "utf8");
-  assert.match(form, /maxlength="10" minlength="10" pattern="9\[0-9\]\{9\}"/);
+  assert.match(form, /maxlength="10" minlength="10" pattern="\[1-9\]\[0-9\]\{9\}"/);
   assert.match(form, /phone: '\+98' \+ phoneDigits/);
   assert.match(form, /name="budget" type="number"[^>]*required/);
   assert.match(form, /name="deadline" type="date" required/);
@@ -270,7 +270,7 @@ test("admin project orders are permission-gated and have verified update/delete 
   assert.match(worker, /permitted\("orders:update"\)/);
   assert.match(worker, /permitted\("orders:delete"\)/);
   assert.match(worker, /createOrder, listOrders, updateOrder, deleteOrder/);
-  assert.match(orderApi, /\^\\\+989\\d\{9\}\$/);
+  assert.match(orderApi, /\^\\\+98\[1-9\]\\d\{9\}\$/);
   assert.match(adminHtml, /data-view="orders"/);
   assert.match(adminHtml, /function loadOrders\(\)/);
   assert.match(adminHtml, /order_verification_failed/);
