@@ -148,6 +148,7 @@ if (form) {
     button.setAttribute('aria-busy','true');
     show(fa ? 'در حال ارسال و ثبت سفارش…' : 'Submitting and saving your request…','working');
     try {
+      let customerAuth = {}; try { const token = sessionStorage.getItem('asfiyae-customer-session'); if (token) customerAuth = { authorization: 'Bearer ' + token }; } catch {}
       const response = await fetch(API + '/api/orders', {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...customerAuth },
