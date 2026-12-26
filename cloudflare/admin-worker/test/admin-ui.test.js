@@ -6,6 +6,7 @@ import { Script } from "node:vm";
 const root = new URL("../../../", import.meta.url);
 const adminHtml = readFileSync(new URL("public/admin/index.html", root), "utf8");
 const cspGenerator = readFileSync(new URL("scripts/generate-csp.mjs", root), "utf8");
+const orderForm = readFileSync(new URL("src/components/OrderForm.astro", root), "utf8");
 
 test("all admin inline JavaScript parses without executing browser code", () => {
   const scripts = adminHtml.split("<script>").slice(1).map((part) => part.split("</script>")[0]);
@@ -251,7 +252,7 @@ test("project order form has strict Iranian phone input, required budget/deadlin
   const sitemap = readFileSync(new URL("src/pages/[sitemap].xml.ts", root), "utf8");
   assert.match(form, /maxlength="10" minlength="10" pattern="\[1-9\]\[0-9\]\{9\}"/);
   assert.match(form, /phone: '\+98' \+ phoneDigits/);
-  assert.match(form, /name="budget" type="number"[^>]*required/);
+  assert.match(form, /name="budget" type="text" data-charset="budget"[^>]*required/);
   assert.match(form, /name="deadline" type="date" required/);
   assert.match(form, /aria-live="polite"/);
   assert.match(form, /orderId/);
@@ -277,4 +278,19 @@ test("admin project orders are permission-gated and have verified update/delete 
   assert.match(adminHtml, /orders:read/);
   assert.match(adminHtml, /orders:update/);
   assert.match(adminHtml, /orders:delete/);
+});
+
+
+test("project order form restricts field character sets and uses clear stacked inputs", () => {
+  assert.match(orderForm, /data-charset="digits"/);
+  assert.match(orderForm, /data-charset="fa-name"/);
+  assert.match(orderForm, /data-charset="fa-text"/);
+  assert.match(orderForm, /data-charset="username"/);
+  assert.match(orderForm, /data-charset="budget"/);
+  assert.match(orderForm, /toLocaleString\('en-US'/);
+  assert.match(orderForm, /replace\(\/\,\/g, ''\)/);
+  assert.match(orderForm, /grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(orderForm, /required-mark/);
+  assert.match(orderForm, /با ذخیره اطلاعات موافقم/);
+  assert.doesNotMatch(orderForm, /order-privacy-note/);
 });
