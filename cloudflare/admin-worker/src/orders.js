@@ -17,12 +17,12 @@ export function validateOrderPayload(data, now = new Date()) {
   const deadline = String(data.deadline || "");
   const referenceUrl = String(data.referenceUrl || "").trim();
 
-  if (fullName.length < 6 || fullName.length > 120 || !/^[\\u0621-\\u063A\\u0641-\\u064A\\u067E\\u0686\\u0698\\u06A9\\u06AF\\u06BE\\u06CC ]+$/.test(fullName)) throw new Error("invalid_name");
+  if (fullName.length < 6 || fullName.length > 120 || !/^[\u0621-\u063A\u0641-\u064A\u067E\u0686\u0698\u06A9\u06AF\u06BE\u06CC ]+$/.test(fullName)) throw new Error("invalid_name");
   if (!/^\+98[1-9]\d{9}$/.test(phone)) throw new Error("invalid_phone");
   if (!SOCIAL_PLATFORMS.has(socialPlatform) || !/^[A-Za-z][A-Za-z0-9_.]{5,63}$/.test(socialHandle)) throw new Error("invalid_social_contact");
   if (!PROJECT_TYPES.has(projectType)) throw new Error("invalid_project_type");
   if (!["poster","aspect"].includes(formatKind)) throw new Error("invalid_format");
-  if (description.length < 51 || description.length > 5000 || !/^[\\u0621-\\u063A\\u0641-\\u064A\\u067E\\u0686\\u0698\\u06A9\\u06AF\\u06BE\\u06CC\\s،؛؟.!؟,:;()\\-ـ\\n]+$/.test(description)) throw new Error("invalid_description");
+  if (description.length < 51 || description.length > 5000 || !/^[\u0621-\u063A\u0641-\u064A\u067E\u0686\u0698\u06A9\u06AF\u06BE\u06CC\s،؛؟.!؟,:;()\-ـ\n]+$/.test(description)) throw new Error("invalid_description");
   if (!Number.isSafeInteger(budget) || budget < 1 || budget > 999999999999) throw new Error("invalid_budget");
   const deadlineDate = new Date(deadline + "T00:00:00Z");
   if (!DATE_RE.test(deadline) || !Number.isFinite(deadlineDate.getTime()) || deadlineDate.toISOString().slice(0,10) !== deadline || deadline < now.toISOString().slice(0,10)) throw new Error("invalid_deadline");
