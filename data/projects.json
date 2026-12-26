@@ -1,21 +1,5 @@
 [
   {
-    "id": "dhdhghd",
-    "slug": "dhdhghd",
-    "category": "video",
-    "title": {
-      "fa": "سسبذب",
-      "en": "dbf"
-    },
-    "description": {
-      "fa": "",
-      "en": ""
-    },
-    "cover": "media/portfolio/dhdhghd.png",
-    "orientation": "horizontal",
-    "videoUrl": "https://www.aparat.com/v/j5902oc"
-  },
-  {
     "id": "tdjyfk",
     "slug": "tdjyfk",
     "category": "ai-video",
