@@ -865,15 +865,16 @@ async function handle(request, env) {
         }
         const raw = atob(imageInput.base64);
         const bytes = Uint8Array.from(raw, char => char.charCodeAt(0));
-        const meta = validatePortfolioImage({ slug: String(imageInput.slug || "").toLowerCase(), mime: imageInput.mime, bytes });
-        image = { ...meta, bytes };
+        const imageSlug = String(imageInput.slug || "").toLowerCase();
+        const meta = validatePortfolioImage({ slug: imageSlug, mime: imageInput.mime, bytes });
+        image = { ...meta, slug: imageSlug, bytes };
       }
       const desiredInput = data.projects;
       const intended = getProjectChanges(base, cleanProjects(desiredInput));
       if ((intended.added.length && !permitted("content:create")) ||
           (intended.removed.length && !permitted("content:delete")) ||
           (intended.changed.length && !permitted("content:update"))) return json({ error: "forbidden" }, 403, headers);
-      if (image && !desiredInput.some(project => String(project.slug || project.id || "").toLowerCase() === imageInput.slug && project.cover === image.path)) {
+      if (image && !desiredInput.some(project => String(project.slug || project.id || "").toLowerCase() === image.slug && project.cover === image.path)) {
         return json({ error: "image_project_mismatch" }, 400, headers);
       }
       for (let attempt = 0; attempt < 4; attempt++) {
@@ -891,7 +892,7 @@ async function handle(request, env) {
         if ((actual.added.length && !permitted("content:create")) ||
             (actual.removed.length && !permitted("content:delete")) ||
             (actual.changed.length && !permitted("content:update"))) return json({ error: "forbidden" }, 403, headers);
-        if (image && !projects.some(project => project.slug === imageInput.slug && project.cover === image.path)) {
+        if (image && !projects.some(project => project.slug === image.slug && project.cover === image.path)) {
           return json({ error: "image_project_mismatch" }, 400, headers);
         }
         const canDeleteMedia = permitted("media:delete");
