@@ -8,6 +8,12 @@ export async function createPortfolioCommit({ owner, repo, branch = "main", toke
   if (!owner || !repo || !token || !/^[a-f0-9]{40}$/.test(parentSha || "") || !(files instanceof Map) || files.size === 0) {
     throw new Error("invalid_portfolio_commit_input");
   }
+  for (const [path, bytes] of files) {
+    if (typeof path !== "string" || !path || path.startsWith("/") || path.split("/").some(part => !part || part === "." || part === "..")) {
+      throw new Error("invalid_portfolio_path");
+    }
+    if (bytes !== null && !(bytes instanceof Uint8Array)) throw new Error("invalid_portfolio_blob");
+  }
   const api = "https://api.github.com";
   const base = "/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repo);
   const headers = {
@@ -34,14 +40,10 @@ export async function createPortfolioCommit({ owner, repo, branch = "main", toke
   const parent = await request(base + "/git/commits/" + parentSha);
   const entries = [];
   for (const [path, bytes] of files) {
-    if (typeof path !== "string" || !path || path.startsWith("/") || path.split("/").some(part => !part || part === "." || part === "..")) {
-      throw new Error("invalid_portfolio_path");
-    }
     if (bytes === null) {
       entries.push({ path, mode: "100644", type: "blob", sha: null });
       continue;
     }
-    if (!(bytes instanceof Uint8Array)) throw new Error("invalid_portfolio_blob");
     const blob = await request(base + "/git/blobs", {
       method: "POST",
       body: JSON.stringify({ content: encodeBase64(bytes), encoding: "base64" }),
