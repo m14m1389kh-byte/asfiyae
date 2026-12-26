@@ -48,7 +48,9 @@ const button = `<g class="bot-head"><g class="bot-antenna"><path d="M12 7V4.6" /
 </div>
 
 <script>
-  const host = document.querySelector<HTMLElement>('[data-assistant]')!;
-  const launch = host.querySelector<HTMLButtonElement>('.as-launch')!;
-  launch.addEventListener('click', () => import('../scripts/assistant').then((m) => m.start(host)), { once: true });
+  import '../styles/assistant.css';
+  import { start } from '../scripts/assistant';
+
+  const host = document.querySelector<HTMLElement>('[data-assistant]');
+  if (host) start(host);
 </script>

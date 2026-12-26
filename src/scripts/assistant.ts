@@ -1,5 +1,4 @@
 // رفتار پنجره‌ی دستیار اصفیاء. همه‌ی متن‌ها با textContent نوشته می‌شوند (بدون HTML).
-import styles from '../styles/assistant.css?url';
 import data from '../../data/assistant.json';
 import { createMatcher } from '../utils/assistant-engine';
 
@@ -149,17 +148,17 @@ export function start(host: HTMLElement) {
   let queue = Promise.resolve();
 
   // «…» و فکر کردن، سپس ارسال پاسخ؛ در مجموع `ms` میلی‌ثانیه
-  async function respond(after: Element, ms: number, make: () => HTMLElement[]) {
+  async function respond(after: Element, make: () => HTMLElement[]) {
     setState('think');
     const dots = el('div', 'as-msg as-bot as-typing');
     dots.setAttribute('aria-label', lang === 'fa' ? 'در حال نوشتن' : 'Typing');
     dots.append(el('i', ''), el('i', ''), el('i', ''));
-    after.after(dots); // پاسخ هر پرسش زیر خودش می‌آید
-    await wait(ms - 500);
+    after.after(dots);
+    await wait(120);
     setState('reply');
-    await wait(500);
+    await wait(120);
     dots.replaceWith(...make());
-    settle = window.setTimeout(setState, 800);
+    settle = window.setTimeout(setState, 500);
   }
 
   function ask(text: string, known?: Item) {
@@ -168,8 +167,7 @@ export function start(host: HTMLElement) {
     scrollLog(mine.offsetTop - 12);
     queue = queue.then(async () => {
       setState('send');
-      await wait(500);
-      const reading = respond(mine, 1000 + Math.random() * 1500, () => answer(text, known)); // با ارسال، ۱٫۵ تا ۳ ثانیه
+      const reading = respond(mine, () => answer(text, known));
       scrollLog(mine.offsetTop - 12);
       await reading;
       // پرسش کاربر بالای دید می‌ماند تا پاسخ از ابتدا خوانده شود
@@ -210,14 +208,12 @@ export function start(host: HTMLElement) {
   // اولین پیام: خوشامد و معرفی ربات، و پس از آن موضوع‌ها
   const top = el('span', '');
   log.append(top);
-  queue = loadKnowledge().then(() => respond(top, 650, () => knowledgeMode
+  // Fetch optional published knowledge in the background; it never blocks opening or the first reply.
+  void loadKnowledge();
+  queue = respond(top, () => knowledgeMode
     ? reply(lang === 'fa' ? 'سلام. پرسش خود را درباره اطلاعات ثبت‌شده بپرسید.' : 'Hello. Ask a question about the published information.')
-    : reply(data.texts.welcome[lang], undefined, categories()))).then(() => top.remove());
+    : reply(data.texts.welcome[lang], undefined, categories())).then(() => top.remove());
   // پنجره پس از رسیدن شیوه‌نامه‌اش باز می‌شود
-  const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: styles });
-  css.onload = css.onerror = () => {
-    ready = true;
-    toggle(true);
-  };
-  document.head.append(css);
+  // Styles and behavior are bundled with the page; the first click opens immediately.
+  ready = true;
 }
