@@ -5,7 +5,7 @@ import { applyProjectChanges, cleanProjects, getProjectChanges } from "./project
 import { makePortfolioCommitFiles, validatePortfolioImage } from "./portfolio-transaction.js";
 import { createPortfolioCommit } from "./github-git.js";
 import { createOrder, listOrders, updateOrder, deleteOrder } from "./orders.js";
-import { customerRegister, customerLogin, customerSession, customerLogout, customerCookie, customerFavorites, setCustomerFavorite, customerOrders, listCustomerThreads, customerThreadMessages, createCustomerThread, sendCustomerMessage, adminSupportThreads, adminSupportMessages, adminReplySupport } from "./customers.js";
+import { customerRegister, customerLogin, customerSession, customerLogout, customerFavorites, setCustomerFavorite, customerOrders, listCustomerThreads, customerThreadMessages, createCustomerThread, sendCustomerMessage, adminSupportThreads, adminSupportMessages, adminReplySupport } from "./customers.js";
 
 const API = "https://api.github.com";
 const COOKIE = "asfiyae_admin";
