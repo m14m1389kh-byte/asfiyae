@@ -135,8 +135,8 @@ A passing static test suite does not establish that penetration testing has been
 
 ## 7. Backup and recovery assessment
 
-- `SecurityGuard` is implemented as a SQLite-backed Durable Object class. Cloudflare documents point-in-time recovery for SQLite-backed Durable Objects for up to 30 days. Recovery is performed in place and replaces the selected object's current state with the selected historical state.
-- The application also uses the separate `SECURITY_KV` binding for sessions, site theme, assistant knowledge, and security events. Durable Object PITR does not cover this separate KV namespace.
+- Live Cloudflare account inspection confirmed the deployed `SecurityGuard` Durable Object namespace is configured with SQLite storage (`use_sqlite: true`). Cloudflare documents point-in-time recovery for SQLite-backed Durable Objects for up to 30 days. Recovery is performed in place and replaces the selected object's current state with the selected historical state.
+- Live Cloudflare account inspection confirmed the separate `SECURITY_KV` namespace exists. The application uses it for sessions, site theme, assistant knowledge, and security events. Durable Object PITR does not cover this separate KV namespace.
 - Cloudflare's Durable Object database export is a per-object diagnostic/export operation, not a bulk fleet backup or a restore mechanism. The current repository does not contain an automated KV export/restore job.
 - No backup schedule, off-account copy, or successful restore drill for `SECURITY_KV` was verified during this review. Treat KV recovery as an outstanding operational requirement, not as a completed backup control.
 - Before introducing automated backup, provision and authorize a private destination, define encryption/access/retention, and test restore of the exact KV key families without exposing session tokens or secrets.
