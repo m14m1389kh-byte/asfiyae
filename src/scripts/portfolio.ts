@@ -1,3 +1,5 @@
+import { resolvePortfolioSize } from '../utils/portfolio-filter.js';
+
 const root = document.querySelector<HTMLElement>('[data-pf]')!;
 const mode = root.dataset.pf!;
 const all = <T extends Element = HTMLElement>(s: string) => [...root.querySelectorAll<T>(s)];
@@ -33,9 +35,9 @@ let category = mode === 'home' ? groups[0].dataset.group! : mode === 'works' ? k
 let size = ['vertical', 'horizontal'].includes(params.get('tag') ?? '') && mode === 'works' ? params.get('tag')! : '';
 
 function filter() {
-  // دسته‌های ویدیویی همیشه یک سایز انتخاب‌شده دارند؛ پیش‌فرض عمودی
+  // در صفحه اصلی هر دو جهت ویدیو دیده می‌شوند؛ صفحه همه آثار به‌صورت پیش‌فرض عمودی می‌ماند.
+  size = resolvePortfolioSize(mode, category, size);
   const sized = category !== '' && category !== 'poster';
-  size = sized ? size || 'vertical' : '';
   groups.forEach((g) => {
     let visible = 0;
     g.querySelectorAll<HTMLElement>('.pf-section').forEach((s) => {
