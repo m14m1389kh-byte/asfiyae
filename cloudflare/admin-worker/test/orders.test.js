@@ -9,7 +9,7 @@ const valid = {
   socialHandle: "test_user",
   projectType: "poster",
   formatKind: "poster",
-  formatValue: "A4",
+  formatValue: "A4-vertical",
   description: "طراحی پوستر برای یک رویداد فرهنگی",
   budget: 1500000,
   deadline: "2027-01-15",
@@ -19,7 +19,7 @@ const valid = {
 test("accepts a complete poster order with an Iranian +98 mobile number", () => {
   const value = validateOrderPayload(valid, new Date("2026-12-27T00:00:00Z"));
   assert.equal(value.phone_e164, "+989121234567");
-  assert.equal(value.format_value, "A4");
+  assert.equal(value.format_value, "A4-vertical");
   assert.equal(value.budget, "1500000");
 });
 
