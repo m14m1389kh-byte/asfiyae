@@ -208,3 +208,20 @@ test("admin startup tolerates browser storage being unavailable", () => {
   assert.doesNotMatch(adminHtml, /(?:sessionStorage|localStorage)\.(?:getItem|setItem|removeItem)\(/);
   assert.match(adminHtml, /addEventListener\("submit",async e=>\{e\.preventDefault\(\)/);
 });
+
+
+test("portfolio publication audit records the responsible administrator and affected project slugs", () => {
+  const worker = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /recordSecurityEvent\(env, "portfolio_transaction_committed", ip, \{[\s\S]*?adminEmail: admin\.email,[\s\S]*?addedSlugs: actual\.added,[\s\S]*?updatedSlugs: actual\.changed,[\s\S]*?removedSlugs: actual\.removed,[\s\S]*?mediaSlug: image \? image\.slug : null/);
+});
+
+test("the established administrator login stages remain unchanged and contain no OTP step", () => {
+  const worker = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+  const login = worker.slice(worker.indexOf('if (path === "/api/login"'), worker.indexOf('if (path === "/api/session"'));
+  assert.match(login, /data\.username/);
+  assert.match(login, /data\.password/);
+  assert.match(login, /data\.email/);
+  assert.match(login, /data\.personalPassword/);
+  assert.doesNotMatch(login, /verifyLoginMfa|data\.otp|one-time-code/);
+  assert.match(worker, /const PASSWORD_ITERATIONS = 100000/);
+});
