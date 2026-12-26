@@ -3,6 +3,7 @@ import { base32Encode, passwordHash, verifyPasswordHash, verifyTotp } from "./se
 import { BLOCK_DURATION_MS, getBlockUntil, getDurationUntil, isBlockActive, isPermanentBlock } from "./security-policy.js";
 import { applyProjectChanges, cleanProjects, getProjectChanges } from "./project-policy.js";
 import { makePortfolioCommitFiles, validatePortfolioImage } from "./portfolio-transaction.js";
+import { createPortfolioCommit } from "./github-git.js";
 
 const API = "https://api.github.com";
 const COOKIE = "asfiyae_admin";
@@ -477,39 +478,6 @@ async function githubApi(env, path, options = {}) {
   }
   return data;
 }
-function encodeBase64(bytes) {
-  let binary = "";
-  for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-  return btoa(binary);
-}
-async function createPortfolioCommit(env, files, parentSha, message) {
-  const branch = encodeURIComponent(env.GITHUB_BRANCH || "main");
-  const ownerRepo = "/repos/" + env.GITHUB_OWNER + "/" + env.GITHUB_REPO;
-  const parent = await githubApi(env, ownerRepo + "/git/commits/" + parentSha);
-  const entries = [];
-  for (const [path, bytes] of files) {
-    if (bytes === null) { entries.push({ path, mode: "100644", type: "blob", sha: null }); continue; }
-    const blob = await githubApi(env, ownerRepo + "/git/blobs", {
-      method: "POST", body: JSON.stringify({ content: encodeBase64(bytes), encoding: "base64" })
-    });
-    entries.push({ path, mode: "100644", type: "blob", sha: blob.sha });
-  }
-  const tree = await githubApi(env, ownerRepo + "/git/trees", {
-    method: "POST", body: JSON.stringify({ base_tree: parent.tree.sha, tree: entries })
-  });
-  const commit = await githubApi(env, ownerRepo + "/git/commits", {
-    method: "POST", body: JSON.stringify({ message, tree: tree.sha, parents: [parentSha] })
-  });
-  try {
-    await githubApi(env, ownerRepo + "/git/refs/heads/" + branch, {
-      method: "PATCH", body: JSON.stringify({ sha: commit.sha, force: false })
-    });
-  } catch (error) {
-    if (error.status === 409 || error.status === 422) throw new Error("github_ref_conflict");
-    throw error;
-  }
-  return commit.sha;
-}
 async function handle(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -901,7 +869,7 @@ async function handle(request, env) {
           return json({ ok: true, unchanged: true, count: projects.length }, 200, headers);
         }
         try {
-          const commitSha = await createPortfolioCommit(env, files, parentSha, "Publish portfolio changes");
+          const commitSha = await createPortfolioCommit({ owner: env.GITHUB_OWNER, repo: env.GITHUB_REPO, branch: env.GITHUB_BRANCH || "main", token: env.GITHUB_TOKEN, parentSha, message: "Publish portfolio changes", files });
           try {
             await recordSecurityEvent(env, "portfolio_transaction_committed", ip, {
               count: projects.length, added: actual.added.length, updated: actual.changed.length,
