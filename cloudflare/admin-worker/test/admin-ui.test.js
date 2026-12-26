@@ -123,7 +123,7 @@ test("portfolio mutations use one atomic Git commit and expose real Pages deploy
   const worker = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(worker, /api\/portfolio\/transaction/);
   assert.match(worker, /api\/publish-status/);
-  assert.match(worker, /createPortfolioCommit\(env, files, parentSha/);
+  assert.match(worker, /createPortfolioCommit\(\{ owner: env\.GITHUB_OWNER, repo: env\.GITHUB_REPO/);
   assert.match(worker, /github_ref_conflict/);
   assert.match(worker, /actions\/workflows\/pages.yml\/runs/);
   assert.match(worker, /ASFIYAE_PORTFOLIO_AUDIT_WRITE_FAILED/);
