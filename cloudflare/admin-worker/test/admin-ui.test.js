@@ -68,7 +68,7 @@ test("admin login exposes password visibility and knowledge management controls"
   assert.match(adminHtml, /data-theme-color/);
   assert.match(adminHtml, /assistant:knowledge/);
   assert.match(adminHtml, /site:theme/);
-  assert.match(adminHtml, /selected=PERMISSIONS\.filter\(p=>p!=="assistant:knowledge"&&p!=="site:theme"\)/, "new elevated permissions should be opt-in when adding an administrator");
+  assert.match(adminHtml, /selected=PERMISSIONS\.filter\(p=>p!=="assistant:knowledge"&&p!=="site:theme"&&p!=="orders:read"&&p!=="orders:update"&&p!=="orders:delete"\)/, "elevated and customer-order permissions should be opt-in when adding an administrator");
   assert.match(adminHtml, /loadTheme\(\)/);
   assert.match(adminHtml, /saveTheme\(\)/);
   assert.match(worker, /cleanSiteTheme/);
@@ -241,4 +241,40 @@ test("GitHub Actions are pinned to immutable commits and malware scans block Pag
   assert.match(pagesWorkflow, /sudo freshclam/);
   assert.match(securityWorkflow, /sudo freshclam/);
   assert.doesNotMatch(securityWorkflow, /continue-on-error:\s*true/);
+});
+
+
+test("project order form has strict Iranian phone input, required budget/deadline and live status", () => {
+  const form = readFileSync(new URL("src/components/OrderForm.astro", root), "utf8");
+  const orderPage = readFileSync(new URL("src/pages/[lang]/order.astro", root), "utf8");
+  const seo = readFileSync(new URL("src/utils/seo.ts", root), "utf8");
+  const sitemap = readFileSync(new URL("src/pages/[sitemap].xml.ts", root), "utf8");
+  assert.match(form, /maxlength="10" minlength="10" pattern="9\[0-9\]\{9\}"/);
+  assert.match(form, /phone: '\+98' \+ phoneDigits/);
+  assert.match(form, /name="budget" type="number"[^>]*required/);
+  assert.match(form, /name="deadline" type="date" required/);
+  assert.match(form, /aria-live="polite"/);
+  assert.match(form, /orderId/);
+  assert.match(form, /posterSize/);
+  assert.match(form, /videoFormatSelect/);
+  assert.match(orderPage, /<OrderForm lang=\{lang\} \/>/);
+  assert.match(seo, /order: \{/);
+  assert.match(sitemap, /Object\.entries\(pages\)\.filter/);
+});
+
+test("admin project orders are permission-gated and have verified update/delete flows", () => {
+  const worker = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+  const orderApi = readFileSync(new URL("../src/orders.js", import.meta.url), "utf8");
+  assert.match(worker, /path === "\/api\/orders" && request\.method === "POST"/);
+  assert.match(worker, /permitted\("orders:read"\)/);
+  assert.match(worker, /permitted\("orders:update"\)/);
+  assert.match(worker, /permitted\("orders:delete"\)/);
+  assert.match(worker, /createOrder, listOrders, updateOrder, deleteOrder/);
+  assert.match(orderApi, /\^\\\+989\\d\{9\}\$/);
+  assert.match(adminHtml, /data-view="orders"/);
+  assert.match(adminHtml, /function loadOrders\(\)/);
+  assert.match(adminHtml, /order_verification_failed/);
+  assert.match(adminHtml, /orders:read/);
+  assert.match(adminHtml, /orders:update/);
+  assert.match(adminHtml, /orders:delete/);
 });
