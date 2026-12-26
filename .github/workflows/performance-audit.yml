@@ -20,7 +20,7 @@ jobs:
   build-and-dependency-audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -130,7 +130,7 @@ jobs:
           console.log(JSON.stringify(report,null,2));
           NODE
       - name: Build baseline snapshot from main for size comparison
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           path: baseline
@@ -201,7 +201,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -210,7 +210,7 @@ jobs:
       # Compare two clean local static builds. The production host is GitHub Pages;
       # no Cloudflare Pages preview deployment is required for this audit.
       - name: Checkout main as the performance baseline
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           path: baseline
