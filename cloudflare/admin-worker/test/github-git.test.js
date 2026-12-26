@@ -60,7 +60,7 @@ test("unsafe paths and malformed commits are rejected before making API calls", 
     owner: "owner", repo: "repo", token: "test-token", parentSha,
     files: new Map([["../secret", new Uint8Array([1])]]), fetchImpl,
   }), /invalid_portfolio_path/);
-  assert.equal(calls, 1); // parent commit is read before validating tree entries
+  assert.equal(calls, 0); // invalid paths are rejected before any remote request
   await assert.rejects(() => createPortfolioCommit({
     owner: "owner", repo: "repo", token: "test-token", parentSha: "bad",
     files: new Map([["data/projects.json", new Uint8Array([1])]]), fetchImpl,
