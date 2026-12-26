@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import { validateOrderPayload, ORDER_STATUSES } from "../src/orders.js";
 
 const valid = {
-  fullName: "آزمایشی",
+  fullName: "نام آزمایشی فارسی",
   phone: "+989121234567",
   socialPlatform: "telegram",
   socialHandle: "test_user",
   projectType: "poster",
   formatKind: "poster",
   formatValue: "A4-vertical",
-  description: "طراحی پوستر برای یک رویداد فرهنگی",
+  description: "طراحی پوستر برای یک رویداد فرهنگی با جزئیات کامل و توضیحات مورد نیاز پروژه",
   budget: 1500000,
   deadline: "2027-01-15",
   privacyAccepted: true
@@ -51,4 +51,23 @@ test("video orders use aspect formats and pixel dimensions for custom ratios", (
 
 test("only the six supported admin statuses are valid", () => {
   assert.deepEqual(ORDER_STATUSES, ["new","reviewing","contact_needed","accepted","completed","rejected"]);
+});
+
+test("enforces Persian-only names over five characters and English handles starting with a letter", () => {
+  const now = new Date("2026-12-27T00:00:00Z");
+  for (const fullName of ["Ali Smith", "محمد", "محمد123"]) {
+    assert.throws(() => validateOrderPayload({ ...valid, fullName }, now), /invalid_name/);
+  }
+  for (const socialHandle of ["abcde", "1abcdef", "کاربر۱۲۳", "abc-def"]) {
+    assert.throws(() => validateOrderPayload({ ...valid, socialHandle }, now), /invalid_social_contact/);
+  }
+  assert.equal(validateOrderPayload({ ...valid, socialHandle: "Asfiyae_1" }, now).social_handle, "Asfiyae_1");
+});
+
+test("requires more than 50 Persian-character description and rejects Latin text", () => {
+  const now = new Date("2026-12-27T00:00:00Z");
+  assert.throws(() => validateOrderPayload({ ...valid, description: "توضیحات کوتاه" }, now), /invalid_description/);
+  assert.throws(() => validateOrderPayload({ ...valid, description: "This is a long English description that should not be accepted by the form" }, now), /invalid_description/);
+  const description = "این توضیحات فارسی برای بررسی سفارش نوشته شده و بیش از پنجاه نویسه دارد و جزئیات لازم را شرح می‌دهد";
+  assert.ok(validateOrderPayload({ ...valid, description }, now).description.length > 50);
 });
