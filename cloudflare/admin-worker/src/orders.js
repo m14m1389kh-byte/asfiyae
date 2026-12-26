@@ -52,15 +52,17 @@ export function validateOrderPayload(data, now = new Date()) {
   };
 }
 
-async function hashIp(ip) {
-  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(ip || "unknown")));
+async function hashIp(ip, secret) {
+  if (typeof secret !== "string" || secret.length < 32) throw new Error("orders_unavailable");
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const bytes = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(String(ip || "unknown")));
   return [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2,"0")).join("");
 }
 
 export async function createOrder(data, ip, env, now = new Date()) {
   if (!env.ORDERS_DB) throw new Error("orders_unavailable");
   const clean = validateOrderPayload(data, now);
-  const ipHash = await hashIp(ip);
+  const ipHash = await hashIp(ip, env.SESSION_SECRET);
   const cutoff = new Date(now.getTime() - 15 * 60 * 1000).toISOString();
   const id = crypto.randomUUID();
   const createdAt = now.toISOString();
