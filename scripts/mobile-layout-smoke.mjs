@@ -200,10 +200,14 @@ async function inspectPage(path, width) {
     assert.equal(await page.locator('html').getAttribute('data-theme'), theme, 'theme toggle did not restore theme');
 
     const favorite = page.locator('.pf-fav').first();
-    await favorite.click();
-    assert.equal(await favorite.getAttribute('aria-pressed'), 'true', 'favorite button did not save the item');
-    await favorite.click();
-    assert.equal(await favorite.getAttribute('aria-pressed'), 'false', 'favorite button did not remove the item');
+    if (await favorite.count()) {
+      await favorite.click();
+      assert.equal(await favorite.getAttribute('aria-pressed'), 'true', 'favorite button did not save the item');
+      await favorite.click();
+      assert.equal(await favorite.getAttribute('aria-pressed'), 'false', 'favorite button did not remove the item');
+    } else {
+      assert.equal(await page.locator('.pf-empty').isVisible(), true, 'empty portfolio should show its no-works state');
+    }
 
     await page.locator('.as-launch').click();
     await page.waitForFunction(() => {
