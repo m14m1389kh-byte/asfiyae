@@ -67,11 +67,11 @@ export async function createOrder(data, ip, env, now = new Date(), userId = null
   const id = crypto.randomUUID();
   const createdAt = now.toISOString();
   const result = await env.ORDERS_DB.prepare(`INSERT INTO project_orders (
-    id, full_name, phone_e164, social_platform, social_handle, project_type,
+    id, user_id, full_name, phone_e164, social_platform, social_handle, project_type,
     format_kind, format_value, custom_width, custom_height, custom_unit,
     description, budget, deadline, reference_url, privacy_accepted_at,
     status, internal_note, ip_hash, created_at, updated_at
-  ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', '', ?, ?, ?
+  ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', '', ?, ?, ?
   WHERE (SELECT COUNT(*) FROM project_orders WHERE ip_hash = ? AND created_at >= ?) < 3`).bind(
     id, userId, clean.full_name, clean.phone_e164, clean.social_platform, clean.social_handle,
     clean.project_type, clean.format_kind, clean.format_value, clean.custom_width,
