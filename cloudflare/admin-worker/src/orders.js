@@ -24,7 +24,8 @@ export function validateOrderPayload(data, now = new Date()) {
   if (!["poster","aspect"].includes(formatKind)) throw new Error("invalid_format");
   if (!description || description.length < 10 || description.length > 5000) throw new Error("invalid_description");
   if (!Number.isSafeInteger(budget) || budget < 1 || budget > 999999999999) throw new Error("invalid_budget");
-  if (!DATE_RE.test(deadline) || !Number.isFinite(Date.parse(deadline + "T00:00:00Z")) || deadline < now.toISOString().slice(0,10)) throw new Error("invalid_deadline");
+  const deadlineDate = new Date(deadline + "T00:00:00Z");
+  if (!DATE_RE.test(deadline) || !Number.isFinite(deadlineDate.getTime()) || deadlineDate.toISOString().slice(0,10) !== deadline || deadline < now.toISOString().slice(0,10)) throw new Error("invalid_deadline");
   if (referenceUrl) {
     try { const parsed = new URL(referenceUrl); if (parsed.protocol !== "https:" || !parsed.hostname || referenceUrl.length > 2048) throw new Error(); }
     catch { throw new Error("invalid_reference_url"); }
@@ -61,21 +62,21 @@ export async function createOrder(data, ip, env, now = new Date()) {
   const clean = validateOrderPayload(data, now);
   const ipHash = await hashIp(ip);
   const cutoff = new Date(now.getTime() - 15 * 60 * 1000).toISOString();
-  const recent = await env.ORDERS_DB.prepare("SELECT COUNT(*) AS count FROM project_orders WHERE ip_hash = ? AND created_at >= ?").bind(ipHash, cutoff).first();
-  if (Number(recent?.count || 0) >= 3) throw new Error("rate_limited");
   const id = crypto.randomUUID();
   const createdAt = now.toISOString();
-  await env.ORDERS_DB.prepare(`INSERT INTO project_orders (
+  const result = await env.ORDERS_DB.prepare(`INSERT INTO project_orders (
     id, full_name, phone_e164, social_platform, social_handle, project_type,
     format_kind, format_value, custom_width, custom_height, custom_unit,
     description, budget, deadline, reference_url, privacy_accepted_at,
     status, internal_note, ip_hash, created_at, updated_at
-  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', '', ?, ?, ?)`).bind(
+  ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', '', ?, ?, ?
+  WHERE (SELECT COUNT(*) FROM project_orders WHERE ip_hash = ? AND created_at >= ?) < 3`).bind(
     id, clean.full_name, clean.phone_e164, clean.social_platform, clean.social_handle,
     clean.project_type, clean.format_kind, clean.format_value, clean.custom_width,
     clean.custom_height, clean.custom_unit, clean.description, clean.budget,
-    clean.deadline, clean.reference_url, clean.privacy_accepted_at, ipHash, createdAt, createdAt
+    clean.deadline, clean.reference_url, clean.privacy_accepted_at, ipHash, createdAt, createdAt, ipHash, cutoff
   ).run();
+  if (Number(result.meta?.changes || 0) !== 1) throw new Error("rate_limited");
   return { id, createdAt };
 }
 
