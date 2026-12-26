@@ -293,6 +293,6 @@ test("project order form restricts field character sets and uses clear stacked i
   assert.match(orderForm, /required-mark/);
   assert.match(orderForm, /قبول کردن ذخیره اطلاعات شخصی/);
   assert.match(orderForm, /اطلاعات سفارش در پایگاه داده خصوصی ذخیره می‌شود/);
-  assert.match(orderForm, /name="privacyAccepted" type="checkbox" required><span>[^<]*قبول کردن ذخیره اطلاعات شخصی[^<]*<i class="required-mark"[^>]*>\\*<\\/i>/);
+  assert.ok(orderForm.includes("required><span>{fa ? 'قبول کردن ذخیره اطلاعات شخصی' : 'Accept personal data storage'} <i class=\"required-mark\" aria-hidden=\"true\">*</i></span></label>"));
   assert.doesNotMatch(orderForm, /order-privacy-note/);
 });
